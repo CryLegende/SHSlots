@@ -45,8 +45,17 @@ announcement:
   interval: 15
   # Commande lancée par le clic sur l'annonce.
   click_command: /msg %sponsor% Bonjour !
-  # Son joué avec l'annonce.
-  sound: BLOCK_NOTE_BLOCK_XYLOPHONE
+  # Son joué avec l'annonce, entendu par tous les joueurs : « NOM [volume] [hauteur] », vide ou none = muet.
+  sound: "BLOCK_NOTE_BLOCK_CHIME 0.6 1"
+
+# Sons des menus d'administration, entendus par le joueur du menu seul : « NOM [volume] [hauteur] », vide ou none = muet.
+sons:
+  # Changer de page, ouvrir un sous-menu, revenir en arrière
+  navigation: "ITEM_BOOK_PAGE_TURN 0.8 1"
+  # Joueur blacklisté ou retiré de la blacklist, slot libéré
+  validation: "ENTITY_EXPERIENCE_ORB_PICKUP 0.35 1.2"
+  # Clic refusé, droit manquant
+  refus: "ENTITY_VILLAGER_NO 0.6 1"
 
 # Plusieurs serveurs de jeu : actif seulement si SHNetwork est installé ; sans lui, ou avec actif: false, rien ne change
 # (slots dans slots_data.json, derniers messages dans users.yml, blacklist dans la section blacklist de ce fichier).

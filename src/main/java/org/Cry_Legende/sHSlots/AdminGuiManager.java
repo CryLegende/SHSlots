@@ -3,7 +3,6 @@ package org.Cry_Legende.sHSlots;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -108,7 +107,6 @@ public class AdminGuiManager implements Listener {
             plugin.messages().list("gui.main.slots_button.lore")));
 
         player.openInventory(inv);
-        playSound(player);
     }
 
     public void openBlacklistMenu(Player player, int page) {
@@ -162,7 +160,6 @@ public class AdminGuiManager implements Listener {
         inv.setItem(53, createItem(Material.BARRIER, "&cRetour Menu", null));
 
         player.openInventory(inv);
-        playSound(player);
     }
 
     public void openOnlinePlayersMenu(Player player, int page) {
@@ -206,7 +203,6 @@ public class AdminGuiManager implements Listener {
         inv.setItem(49, createItem(Material.PAPER, plugin.messages().string("gui.slot_details.back_button.name"), null));
 
         player.openInventory(inv);
-        playSound(player);
     }
 
     public void openSlotsListMenu(Player player) {
@@ -255,7 +251,6 @@ public class AdminGuiManager implements Listener {
 
         inv.setItem(22, createItem(Material.PAPER, plugin.messages().string("gui.slot_details.back_button.name"), null));
         player.openInventory(inv);
-        playSound(player);
     }
 
     public void openSlotDetailsMenu(Player player, int slotId) {
@@ -306,7 +301,6 @@ public class AdminGuiManager implements Listener {
             null));
 
         player.openInventory(inv);
-        playSound(player);
     }
 
 
@@ -331,6 +325,7 @@ public class AdminGuiManager implements Listener {
             // Chaque action demande le droit de la sous-commande qui lui correspond
             if ((holder instanceof BlacklistMenuHolder || holder instanceof OnlinePlayersMenuHolder)
                 && !player.hasPermission("shslots.admin.blacklist")) {
+                son(player, "refus");
                 player.closeInventory();
                 return;
             }
@@ -338,11 +333,14 @@ public class AdminGuiManager implements Listener {
             // 1. MENU PRINCIPAL
             if (holder instanceof AdminMenuHolder) {
                 if (clicked.getType() == Material.RED_NETHER_BRICK_WALL) {
-                    if (!player.hasPermission("shslots.admin.blacklist")) return;
-                    playSound(player);
+                    if (!player.hasPermission("shslots.admin.blacklist")) {
+                        son(player, "refus");
+                        return;
+                    }
+                    son(player, "navigation");
                     openBlacklistMenu(player, 1);
                 } else if (clicked.getType() == Material.BEACON) {
-                    playSound(player);
+                    son(player, "navigation");
                     openSlotsListMenu(player);
                 }
             }
@@ -350,15 +348,15 @@ public class AdminGuiManager implements Listener {
             else if (holder instanceof BlacklistMenuHolder) {
                 BlacklistMenuHolder menu = (BlacklistMenuHolder) holder;
                 if (clicked.getType() == Material.ARROW) {
-                    playSound(player);
+                    son(player, "navigation");
                     if (clicked.getItemMeta().getDisplayName().contains("Suivante"))
                         openBlacklistMenu(player, menu.getPage() + 1);
                     else openBlacklistMenu(player, menu.getPage() - 1);
                 } else if (clicked.getType() == Material.EMERALD) {
-                    playSound(player);
+                    son(player, "navigation");
                     openOnlinePlayersMenu(player, 1);
                 } else if (clicked.getType() == Material.BARRIER) {
-                    playSound(player);
+                    son(player, "navigation");
                     openMainAdminMenu(player);
                 } else if (clicked.getType() == Material.PLAYER_HEAD) {
                     String name = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
@@ -366,7 +364,7 @@ public class AdminGuiManager implements Listener {
                         plugin.network().blacklistRemove(name.toLowerCase()).whenComplete((removed, error) -> plugin.runMain(() -> {
                             if (failed(player, error)) return;
                             player.sendMessage(color(plugin.messages().string("messages.blacklistRemoved")));
-                            playSound(player);
+                            son(player, "validation");
                             openBlacklistMenu(player, menu.getPage());
                         }));
                         return;
@@ -376,7 +374,7 @@ public class AdminGuiManager implements Listener {
                     plugin.saveConfig();
                     plugin.getPlayerDataManager().removeBlacklistDate(name);
                     player.sendMessage(color(plugin.messages().string("messages.blacklistRemoved")));
-                    playSound(player);
+                    son(player, "validation");
                     openBlacklistMenu(player, menu.getPage());
                 }
             }
@@ -384,12 +382,12 @@ public class AdminGuiManager implements Listener {
             else if (holder instanceof OnlinePlayersMenuHolder) {
                 OnlinePlayersMenuHolder menu = (OnlinePlayersMenuHolder) holder;
                 if (clicked.getType() == Material.ARROW) {
-                    playSound(player);
+                    son(player, "navigation");
                     if (clicked.getItemMeta().getDisplayName().contains("Suivante"))
                         openOnlinePlayersMenu(player, menu.getPage() + 1);
                     else openOnlinePlayersMenu(player, menu.getPage() - 1);
                 } else if (clicked.getType() == Material.PAPER) {
-                    playSound(player);
+                    son(player, "navigation");
                     openBlacklistMenu(player, 1);
                 } else if (clicked.getType() == Material.PLAYER_HEAD) {
                     String name = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
@@ -398,7 +396,7 @@ public class AdminGuiManager implements Listener {
                             plugin.network().blacklistAdd(name.toLowerCase()).whenComplete((added, error) -> plugin.runMain(() -> {
                                 if (failed(player, error)) return;
                                 player.sendMessage(color(plugin.messages().string("messages.blacklistAdded")));
-                                playSound(player);
+                                son(player, "validation");
                                 openOnlinePlayersMenu(player, menu.getPage());
                             }));
                         }
@@ -410,7 +408,7 @@ public class AdminGuiManager implements Listener {
                         plugin.saveConfig();
                         plugin.getPlayerDataManager().setBlacklistDate(name);
                         player.sendMessage(color(plugin.messages().string("messages.blacklistAdded")));
-                        playSound(player);
+                        son(player, "validation");
                         openOnlinePlayersMenu(player, menu.getPage());
                     }
                 }
@@ -418,7 +416,7 @@ public class AdminGuiManager implements Listener {
             // 4. LISTE SLOTS
             else if (holder instanceof SlotsListMenuHolder) {
                 if (clicked.getType() == Material.PAPER) {
-                    playSound(player);
+                    son(player, "navigation");
                     openMainAdminMenu(player);
                 } else if (clicked.getType() == Material.PLAYER_HEAD) {
                     int slotId = -1;
@@ -430,7 +428,7 @@ public class AdminGuiManager implements Listener {
                     }
 
                     if (slotId != -1 && plugin.getPlaceholderHandler().isSlotOccupied(slotId)) {
-                        playSound(player);
+                        son(player, "navigation");
                         openSlotDetailsMenu(player, slotId);
                     }
                 }
@@ -440,17 +438,20 @@ public class AdminGuiManager implements Listener {
                 SlotDetailsMenuHolder menu = (SlotDetailsMenuHolder) holder;
                 int slotId = menu.getSlotId();
                 if (clicked.getType() == Material.PAPER) {
-                    playSound(player);
+                    son(player, "navigation");
                     openSlotsListMenu(player);
                 } else if (clicked.getType() == Material.TNT) {
-                    if (!player.hasPermission("shslots.admin.remove")) return;
+                    if (!player.hasPermission("shslots.admin.remove")) {
+                        son(player, "refus");
+                        return;
+                    }
                     if (plugin.network() != null) {
                         PlaceholderHandler.SlotData current = plugin.getPlaceholderHandler().getSlotDataMap().get(slotId);
                         String owner = current == null ? null : current.getPlayerName();
                         plugin.network().freeSlot(slotId, owner).whenComplete((freed, error) -> plugin.runMain(() -> {
                             if (failed(player, error)) return;
                             player.sendMessage(color(plugin.messages().string("messages.slotFreed", "&aSlot libéré.")));
-                            playSound(player);
+                            son(player, "validation");
                             openSlotsListMenu(player);
                         }));
                         return;
@@ -458,10 +459,13 @@ public class AdminGuiManager implements Listener {
                     plugin.getPlaceholderHandler().removeSlotData(slotId);
                     plugin.saveSlotsData();
                     player.sendMessage(color(plugin.messages().string("messages.slotFreed", "&aSlot libéré.")));
-                    playSound(player);
+                    son(player, "validation");
                     openSlotsListMenu(player);
                 } else if (clicked.getType() == Material.REDSTONE_BLOCK) {
-                    if (!player.hasPermission("shslots.admin.remove") || !player.hasPermission("shslots.admin.blacklist")) return;
+                    if (!player.hasPermission("shslots.admin.remove") || !player.hasPermission("shslots.admin.blacklist")) {
+                        son(player, "refus");
+                        return;
+                    }
                     PlaceholderHandler.SlotData data = plugin.getPlaceholderHandler().getSlotDataMap().get(slotId);
                     if (data != null && plugin.network() != null) {
                         String target = data.getPlayerName();
@@ -473,7 +477,7 @@ public class AdminGuiManager implements Listener {
                                     return;
                                 }
                                 player.sendMessage(color(plugin.messages().string("messages.slotFreedBlacklisted", "&c{player} blacklisté et slot libéré.").replace("{player}", target)));
-                                playSound(player);
+                                son(player, "validation");
                                 openSlotsListMenu(player);
                             }));
                         return;
@@ -489,7 +493,7 @@ public class AdminGuiManager implements Listener {
                             plugin.getPlayerDataManager().setBlacklistDate(target);
                         }
                         player.sendMessage(color(plugin.messages().string("messages.slotFreedBlacklisted", "&c{player} blacklisté et slot libéré.").replace("{player}", target)));
-                        playSound(player);
+                        son(player, "validation");
                     }
                     openSlotsListMenu(player);
                 }
@@ -546,8 +550,9 @@ public class AdminGuiManager implements Listener {
         if (page < totalPages) inv.setItem(size - 1, createItem(Material.ARROW, "&ePage Suivante", null));
     }
 
-    private void playSound(Player p) {
-        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 1, 1);
+    /** Son de menu (navigation, validation, refus), réglé dans la section sons de config.yml. */
+    private void son(Player p, String cle) {
+        plugin.sonMenu(cle, p);
     }
 
     private String formatTime(long timeInMillis) {

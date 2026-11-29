@@ -2,9 +2,6 @@ package org.Cry_Legende.sHSlots;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
-import org.bukkit.Sound;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -29,8 +26,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -46,7 +43,8 @@ public class SHSlots extends JavaPlugin {
     private List<String> announcementMessage;
     private String announcementHover;
     private String announcementClickCommand;
-    private Sound announcementSound;
+    private volatile Son announcementSon;
+    private volatile Map<String, Son> sonsMenu = Map.of();
     private volatile List<String> blacklistedPlayers;
     private BukkitTask announcementTask;
 
@@ -138,10 +136,32 @@ public class SHSlots extends JavaPlugin {
         announcementMessage = getColoredStringList("announcement.message");
         announcementHover = getColoredMessage("announcement.hover", "&7Cliquez pour plus d'informations.");
         announcementClickCommand = getConfig().getString("announcement.click_command", "/msg %sponsor% Bonjour !");
-        String soundName = getConfig().getString("announcement.sound", "ENTITY_PLAYER_LEVELUP");
-        announcementSound = sound(soundName);
-        if (announcementSound == null) {
+        String soundName = getConfig().getString("announcement.sound", "BLOCK_NOTE_BLOCK_CHIME 0.6 1");
+        announcementSon = Son.lire(soundName);
+        if (announcementSon == null && !Son.muet(soundName)) {
             getLogger().warning("Son invalide dans la configuration : " + soundName);
+        }
+        Map<String, Son> lus = new HashMap<>();
+        for (String[] defaut : new String[][]{
+            {"navigation", "ITEM_BOOK_PAGE_TURN 0.8 1"},
+            {"validation", "ENTITY_EXPERIENCE_ORB_PICKUP 0.35 1.2"},
+            {"refus", "ENTITY_VILLAGER_NO 0.6 1"}}) {
+            String texte = getConfig().getString("sons." + defaut[0], defaut[1]);
+            Son son = Son.lire(texte);
+            if (son != null) {
+                lus.put(defaut[0], son);
+            } else if (!Son.muet(texte)) {
+                getLogger().warning("Son invalide dans la configuration (sons." + defaut[0] + ") : " + texte);
+            }
+        }
+        sonsMenu = Map.copyOf(lus);
+    }
+
+    /** Son des menus d'administration (navigation, validation, refus), entendu par le joueur seul. */
+    void sonMenu(String cle, Player joueur) {
+        Son son = sonsMenu.get(cle);
+        if (son != null && joueur != null) {
+            son.jouer(joueur);
         }
     }
 
@@ -428,24 +448,9 @@ public class SHSlots extends JavaPlugin {
     }
 
     private void playAnnouncementSound() {
-        if (announcementSound == null) return;
+        if (announcementSon == null) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.playSound(player.getLocation(), announcementSound, 1.0f, 1.0f);
-        }
-    }
-
-    /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
-    static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
+            announcementSon.jouer(player);
         }
     }
 
