@@ -45,7 +45,13 @@ Toutes les sous-commandes marchent depuis la console, sauf `menu`. Les boutons d
 | Permission | Description | Par défaut |
 |---|---|---|
 | `shslots.admin` | Toutes les sous-commandes de `/shslots`. | `op` |
-| `shslots.admin.set` `.remove` `.blacklist` `.menu` `.import` `.list` `.reload` | Une sous-commande. | `op` |
+| `shslots.admin.set` | `/shslots set`, attribue un slot à un joueur. | `op` |
+| `shslots.admin.remove` | `/shslots remove`, retire le slot d'un joueur. | `op` |
+| `shslots.admin.blacklist` | `/shslots blacklist`, gère et liste la blacklist des slots. | `op` |
+| `shslots.admin.menu` | `/shslots menu`, ouvre le menu d'administration. | `op` |
+| `shslots.admin.import` | `/shslots import`, reprend les fichiers dans la base du réseau (mode réseau). | `op` |
+| `shslots.admin.list` | `/shslots list`, liste les slots occupés. | `op` |
+| `shslots.admin.reload` | `/shslots reload`, recharge `config.yml` et `messages.yml`. | `op` |
 
 ## Configuration
 
@@ -65,10 +71,10 @@ Chaque message saisi par un joueur pour son slot est écrit dans le fichier `mes
 
 Quand `SHNetwork` est installé et que `reseau.actif` vaut `true` (valeur par défaut), tous les serveurs partagent les mêmes slots. Sans SHNetwork, ou avec `reseau.actif: false`, rien ne change.
 
-- **Données.** Les slots sont dans la table `slots_active`, les derniers messages et la blacklist dans `slots_users` (base `bo_net`). `slots_data.json`, `users.yml` et la section `blacklist` de `config.yml` ne sont plus ni lus ni écrits. Les utilisateurs sont gardés par pseudo en minuscules : les anciennes données ne portent que des pseudos en minuscules, or l'UUID hors ligne dépend de la casse exacte du pseudo, donc une clé UUID ne pourrait pas être reconstruite sans risque.
+- **Données.** Les slots sont dans la table `slots_active`, les derniers messages et la blacklist dans `slots_users` (base `bo_net`). `slots_data.json`, `users.yml` et la section `blacklist` de `config.yml` ne sont ni lus ni écrits. Les utilisateurs sont gardés par pseudo en minuscules : les anciennes données ne portent que des pseudos en minuscules, or l'UUID hors ligne dépend de la casse exacte du pseudo, donc une clé UUID ne pourrait pas être reconstruite sans risque.
 - **Copie en mémoire.** Chaque serveur garde en mémoire les slots, la blacklist et les derniers messages (placeholders, menus et vérifications ne touchent jamais la base). Après chaque écriture, le serveur publie `changed` sur le canal `reseau.canal` et tous les serveurs relisent la base.
-- **Attribution.** `/shslots set` retrouve le joueur sur ce serveur (un début de pseudo est accepté), sinon parmi les joueurs connectés au réseau. La base tranche « slot occupé » et « le joueur a déjà un slot » (clé du slot et pseudo unique), donc deux administrateurs sur deux serveurs ne peuvent pas donner le même slot ni deux slots au même joueur. Une durée expirée libère le slot, comme avant.
-- **Saisie du message.** Le message `await` du bus invite le joueur à écrire son message dans le chat, sur le serveur où il se trouve, et chaque serveur attend sa réponse pendant 2 minutes. La saisie est écrite en base seulement si le slot appartient toujours au joueur ; elle disparaît du chat comme avant.
+- **Attribution.** `/shslots set` retrouve le joueur sur ce serveur (un début de pseudo est accepté), sinon parmi les joueurs connectés au réseau. La base tranche « slot occupé » et « le joueur a déjà un slot » (clé du slot et pseudo unique), donc deux administrateurs sur deux serveurs ne peuvent pas donner le même slot ni deux slots au même joueur. Une durée expirée libère le slot.
+- **Saisie du message.** Le message `await` du bus invite le joueur à écrire son message dans le chat, sur le serveur où il se trouve, et chaque serveur attend sa réponse pendant 2 minutes. La saisie est écrite en base seulement si le slot appartient toujours au joueur ; elle ne s'affiche pas dans le chat.
 - **Blacklist.** `/shslots blacklist` et le menu d'administration écrivent dans `slots_users`. Un pseudo n'a pas besoin d'être connecté. Dans le menu, la liste des joueurs en ligne ne montre que ceux du serveur de l'administrateur ; la commande, elle, accepte tout le réseau (complétion comprise).
 - **Annonce.** Un seul serveur, le meneur (tâche `shslots` de SHNetwork), compte l'intervalle et choisit le slot suivant ; il publie `announce` et tous les serveurs envoient le texte et le son à leurs joueurs. Si le meneur tombe, un autre reprend et attend la fin de l'intervalle de la dernière annonce avant d'annoncer, sans repartir du premier slot. Les horloges des serveurs doivent être synchronisées (même machine ou NTP) : la fin d'un slot est une heure absolue en base, le temps d'un serveur arrêté compte donc.
 - **Base injoignable.** Au démarrage, le plugin réessaie toutes les 10 secondes ; en attendant, les placeholders répondent `none`. Une commande ou une saisie qui ne peut pas être enregistrée répond « La base des slots ne répond pas ».
@@ -92,9 +98,9 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-SHSkins doit être installé dans le dépôt Maven local avant la compilation : `mvn install` dans `SHSkins-Velocity`.
+Le jar est généré dans `target/`.
 
-Le jar est `target/SHSlots-1.2.jar`.
+SHSkins doit être installé dans le dépôt Maven local avant la compilation : `mvn install` dans `SHSkins-Velocity`.
 
 ---
 
