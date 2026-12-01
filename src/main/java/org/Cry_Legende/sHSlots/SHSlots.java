@@ -3,7 +3,6 @@ package org.Cry_Legende.sHSlots;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -35,9 +34,14 @@ import java.util.logging.Level;
 
 public class SHSlots extends JavaPlugin {
 
+    /** Sections de config.yml qui sont des données du serveur : rien n'y est ajouté depuis le jar. */
+    private static final String[] CONTENUS_CONFIG = {"blacklist"};
+
     private PlaceholderHandler placeholderHandler;
     private Map<String, CommandData> awaitingResponse;
     private int maxSlots;
+    private volatile long delaiSaisieTicks = 2400L;
+    private volatile int longueurLigne = 40;
     private String slotsDataFile = "slots_data.json";
     private int announcementInterval;
     private List<String> announcementMessage;
@@ -59,8 +63,12 @@ public class SHSlots extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        // Chargement de la config
-        saveDefaultConfig();
+        // Chargement de la config : options nouvelles du jar ajoutées au fichier du serveur
+        try {
+            FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning("config.yml illisible : " + e.getMessage());
+        }
         reloadConfig();
 
         // Crée messages.yml au premier démarrage, avec les textes des anciennes sections de config.yml
@@ -81,6 +89,7 @@ public class SHSlots extends JavaPlugin {
         this.adminGuiManager = new AdminGuiManager(this);
 
         this.maxSlots = getConfig().getInt("max_slots", 6);
+        lireDelais();
         this.placeholderHandler = new PlaceholderHandler(this);
 
         // Listeners & Commandes
@@ -174,7 +183,7 @@ public class SHSlots extends JavaPlugin {
         String file = "config.yml";
         Messages loaded;
         try {
-            new YamlConfiguration().load(new File(getDataFolder(), file));
+            FichierConfig.charger(this, file, CONTENUS_CONFIG);
             file = "messages.yml";
             loaded = Messages.load(this);
         } catch (IOException | InvalidConfigurationException e) {
@@ -187,12 +196,29 @@ public class SHSlots extends JavaPlugin {
             getConfig().set("blacklist", blacklistedPlayers);
         }
         maxSlots = getConfig().getInt("max_slots", 6);
+        lireDelais();
         loadAnnouncement();
         if (network == null) {
             startAnnouncementTask();
         } else {
             network.restartAnnouncement();
         }
+    }
+
+    /** Délai de saisie du message et longueur des lignes du message, lus dans config.yml. */
+    private void lireDelais() {
+        delaiSaisieTicks = Math.max(1, getConfig().getInt("delai_saisie", 120)) * 20L;
+        longueurLigne = Math.max(1, getConfig().getInt("longueur_ligne", 40));
+    }
+
+    /** Ticks laissés au joueur pour écrire le message de son slot. */
+    long getDelaiSaisieTicks() {
+        return delaiSaisieTicks;
+    }
+
+    /** Caractères au plus par ligne du message d'un slot. */
+    int getLongueurLigne() {
+        return longueurLigne;
     }
 
     /** Fichier de configuration illisible pendant un reload. */

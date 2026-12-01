@@ -106,14 +106,15 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     }
 
     private String[] splitMessageIntoLines(String message) {
+        int max = plugin.getLongueurLigne();
         String[] words = message.split(" ");
         String[] lines = new String[]{"", "", ""};
         StringBuilder currentLine = new StringBuilder();
 
         for (String word : words) {
-            // Gestion des mots très longs qui dépassent 40 caractères à eux seuls
-            while (word.length() > 40) {
-                int spaceLeft = 40 - currentLine.length();
+            // Gestion des mots très longs qui dépassent la longueur d'une ligne à eux seuls
+            while (word.length() > max) {
+                int spaceLeft = max - currentLine.length();
                 if (spaceLeft > 0) {
                     currentLine.append(word.substring(0, spaceLeft));
                     word = word.substring(spaceLeft);
@@ -126,23 +127,23 @@ public class PlaceholderHandler extends PlaceholderExpansion {
 
                 if (spaceLeft <= 0) {
                     // Si la ligne était déjà pleine, on coupe brutalement le mot
-                    if (currentLine.length() + 40 <= currentLine.capacity()) { // Check basique
+                    if (currentLine.length() + max <= currentLine.capacity()) { // Check basique
                         // Logique originale conservée ici pour la structure,
                         // mais le mot est réduit par la boucle while
-                        currentLine.append(word.substring(0, 40));
-                        word = word.substring(40);
+                        currentLine.append(word.substring(0, max));
+                        word = word.substring(max);
                     } else {
                         // Fallback safe si la logique précédente échoue
-                        String chunk = word.substring(0, Math.min(word.length(), 40));
+                        String chunk = word.substring(0, Math.min(word.length(), max));
                         currentLine.append(chunk);
                         word = word.substring(chunk.length());
                     }
                 }
             }
 
-            if (currentLine.length() + word.length() <= 40) {
+            if (currentLine.length() + word.length() <= max) {
                 currentLine.append(word);
-                if (word.length() < 40) currentLine.append(" ");
+                if (word.length() < max) currentLine.append(" ");
             } else {
                 // CORRECTION : Persistance de la couleur pour le saut de ligne standard
                 String lastColors = ChatColor.getLastColors(currentLine.toString());

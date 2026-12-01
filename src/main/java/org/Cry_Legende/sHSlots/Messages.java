@@ -75,10 +75,8 @@ final class Messages {
 
     /** Lit messages.yml ; lève l'erreur YAML telle quelle pour que l'appelant garde l'ancien état. */
     static Messages load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.load(new File(plugin.getDataFolder(), "messages.yml"));
-        yaml.setDefaults(jarDefaults(plugin));
-        return new Messages(yaml);
+        // textes nouveaux du jar ajoutés au fichier du serveur ; le jar reste la valeur par défaut
+        return new Messages(FichierConfig.charger(plugin, "messages.yml"));
     }
 
     /** Textes du jar seuls, quand messages.yml est illisible au démarrage. */
@@ -102,8 +100,10 @@ final class Messages {
         return yaml.getString(path);
     }
 
+    /** Texte du chemin, sinon celui du jar, sinon {@code def}. */
     String string(String path, String def) {
-        return yaml.getString(path, def);
+        String texte = yaml.getString(path);
+        return texte != null ? texte : def;
     }
 
     List<String> list(String path) {

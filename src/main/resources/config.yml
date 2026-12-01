@@ -39,6 +39,12 @@
 # Nombre de slots disponibles (numérotés de 1 à max_slots).
 max_slots: 3
 
+# Secondes laissées au joueur pour écrire dans le chat le message de son slot, après /shslots set.
+delai_saisie: 120
+
+# Caractères au plus par ligne du message d'un slot (placeholders message1 à message3, trois lignes).
+longueur_ligne: 40
+
 # Annonce des slots dans le chat.
 announcement:
   # Minutes entre deux annonces.

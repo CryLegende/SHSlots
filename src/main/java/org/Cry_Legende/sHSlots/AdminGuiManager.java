@@ -157,7 +157,7 @@ public class AdminGuiManager implements Listener {
             plugin.messages().string("gui.blacklist.add_button.name"),
             plugin.messages().list("gui.blacklist.add_button.lore")));
 
-        inv.setItem(53, createItem(Material.BARRIER, "&cRetour Menu", null));
+        inv.setItem(53, createItem(Material.BARRIER, plugin.messages().string("gui.blacklist.back_button.name", "&cRetour Menu"), null));
 
         player.openInventory(inv);
     }
@@ -546,8 +546,8 @@ public class AdminGuiManager implements Listener {
 
     private void setNavButtons(Inventory inv, int page, int totalPages) {
         int size = inv.getSize();
-        if (page > 1) inv.setItem(size - 9, createItem(Material.ARROW, "&ePage Précédente", null));
-        if (page < totalPages) inv.setItem(size - 1, createItem(Material.ARROW, "&ePage Suivante", null));
+        if (page > 1) inv.setItem(size - 9, createItem(Material.ARROW, plugin.messages().string("gui.previous_page", "&ePage Précédente"), null));
+        if (page < totalPages) inv.setItem(size - 1, createItem(Material.ARROW, plugin.messages().string("gui.next_page", "&ePage Suivante"), null));
     }
 
     /** Son de menu (navigation, validation, refus), réglé dans la section sons de config.yml. */

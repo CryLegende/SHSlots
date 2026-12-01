@@ -53,10 +53,16 @@ messages:
   blacklistListEmpty: '&7&l« &e&lSH &8&l» &7La blacklist est vide.'
   slotFreed: '&7&l« &a&lSH &8&l» &7Slot &alibéré&7.'
   slotFreedBlacklisted: '&7&l« &c&lSH &8&l» &c{player} &7blacklisté et slot libéré.'
+  # Dernier message d'un joueur qui n'en a jamais écrit, et date de sanction non notée (menu blacklist, blacklist list).
+  noLastMessage: 'Aucun message récent'
+  unknownDate: 'Date inconnue'
 
 # Textes des menus d'administration, avec codes couleur &. Placeholders : %page%, %max_page%, %slot%, %player%, %time%,
 # %date%, %last_message%, %message%.
 gui:
+  # Flèches des menus à plusieurs pages.
+  previous_page: '&ePage Précédente'
+  next_page: '&ePage Suivante'
   main:
     title: '&8&lMenu &8| Gestion SHSlots'
     blacklist_button:
@@ -90,6 +96,8 @@ gui:
       - '&7connectés pour les sanctionner.'
       - ''
       - '&8&o(( &a&oCliquez pour ajouter &8&o))'
+    back_button:
+      name: '&cRetour Menu'
     skull_lore:
     - ''
     - '&7&l« &f&lInformations &8&l»'

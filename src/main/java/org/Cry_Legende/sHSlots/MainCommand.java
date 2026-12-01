@@ -221,7 +221,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 awaitingResponse.remove(waitingName, commandData);
             }
         };
-        countdownTask.runTaskLater(this.plugin, 2400L); // 2 minutes
+        countdownTask.runTaskLater(this.plugin, plugin.getDelaiSaisieTicks());
         commandData.setCountdownTask(countdownTask);
 
         targetPlayer.sendMessage(plugin.getColoredMessage("messages.enterMessageForSlot", "§eEntrez le message pour le slot %slot%...").replace("%slot%", String.valueOf(slot)));

@@ -72,9 +72,9 @@ public class PlayerDataManager {
     public String getLastMessage(String playerName) {
         Map<String, String> network = networkLastMessages;
         if (network != null) {
-            return network.getOrDefault(playerName.toLowerCase(), "Aucun message récent");
+            return network.getOrDefault(playerName.toLowerCase(), aucunMessage());
         }
-        return config.getString(playerName.toLowerCase() + ".last_message", "Aucun message récent");
+        return config.getString(playerName.toLowerCase() + ".last_message", aucunMessage());
     }
 
     public void setBlacklistDate(String playerName) {
@@ -86,9 +86,19 @@ public class PlayerDataManager {
     public String getBlacklistDate(String playerName) {
         Map<String, String> network = networkBlacklistDates;
         if (network != null) {
-            return network.getOrDefault(playerName.toLowerCase(), "Date inconnue");
+            return network.getOrDefault(playerName.toLowerCase(), dateInconnue());
         }
-        return config.getString(playerName.toLowerCase() + ".blacklist_date", "Date inconnue");
+        return config.getString(playerName.toLowerCase() + ".blacklist_date", dateInconnue());
+    }
+
+    /** Texte du dernier message d'un joueur qui n'en a jamais écrit (messages.yml). */
+    private String aucunMessage() {
+        return plugin.messages().string("messages.noLastMessage", "Aucun message récent");
+    }
+
+    /** Texte de la date de sanction quand elle n'a pas été notée (messages.yml). */
+    private String dateInconnue() {
+        return plugin.messages().string("messages.unknownDate", "Date inconnue");
     }
 
     public void removeBlacklistDate(String playerName) {

@@ -1,12 +1,8 @@
 package org.Cry_Legende.sHSlots;
 
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-
-import java.util.Locale;
 
 /** Son lu en config : « NOM [volume] [hauteur] », ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). Vide ou « none » = muet. */
 public record Son(Sound son, float volume, float hauteur) {
@@ -48,16 +44,8 @@ public record Son(Sound son, float volume, float hauteur) {
         if (brut == null || brut.isBlank()) {
             return null;
         }
-        String s = brut.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey cle = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return cle == null ? null : Registry.SOUND_EVENT.get(cle);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        // clé du jeu ou ancien nom en capitales ; l'appelant écrit lui-même l'avertissement
+        return NomsJeu.son(brut, null, null);
     }
 
     /** Son entendu par ce joueur seul. */

@@ -50,7 +50,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class NetworkSlots {
 
     private static final String TASK = "shslots";
-    private static final long AWAIT_TICKS = 2400L; // 2 minutes
     private static final long RETRY_MS = 10_000L;
 
     private final SHSlots plugin;
@@ -269,7 +268,7 @@ public final class NetworkSlots {
         Map<String, CommandData> awaiting = plugin.getAwaitingResponse();
         CommandData data = new CommandData(slot, player, "");
         CommandData previous = awaiting.put(player, data);
-        // l'ancien délai retirerait sinon la nouvelle attente avant ses 2 minutes
+        // l'ancien délai retirerait sinon la nouvelle attente avant la fin de son délai
         if (previous != null) {
             previous.cancelCountdown();
         }
@@ -279,7 +278,7 @@ public final class NetworkSlots {
                 awaiting.remove(player, data);
             }
         };
-        countdown.runTaskLater(plugin, AWAIT_TICKS);
+        countdown.runTaskLater(plugin, plugin.getDelaiSaisieTicks());
         data.setCountdownTask(countdown);
     }
 
