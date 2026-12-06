@@ -53,6 +53,18 @@ Toutes les sous-commandes marchent depuis la console, sauf `menu`. Les boutons d
 | `shslots.admin.list` | `/shslots list`, liste les slots occupés. | `op` |
 | `shslots.admin.reload` | `/shslots reload`, recharge `config.yml` et `messages.yml`. | `op` |
 
+## Placeholders
+
+Fournis par PlaceholderAPI, identifiant `shslots`. `<n>` est le numéro du slot (1 à `max_slots`) ; un slot libre ou expiré répond `none`.
+
+| Placeholder | Valeur |
+|---|---|
+| `%shslots_<n>_player%` | Pseudo du titulaire. |
+| `%shslots_<n>_message1%` à `%shslots_<n>_message3%` | Les trois lignes du message. |
+| `%shslots_<n>_time%` | Temps restant en secondes. |
+| `%shslots_<n>_timeformatted%` | Temps restant au format `hh:mm:ss`. |
+| `%shslots_blacklisted%` | `true` si le joueur qui demande est dans la blacklist, sinon `false` (à mettre en condition de clic du menu de réservation, avant le paiement). |
+
 ## Configuration
 
 Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :

@@ -44,44 +44,52 @@ public class PlaceholderHandler extends PlaceholderExpansion {
 
     @Override
     public String onPlaceholderRequest(Player player, String identifier) {
-        String[] parts = identifier.split("_");
-        if (parts.length < 2) return null;
-
+        // %shslots_blacklisted% : le joueur qui demande est interdit de slots (menu de réservation : pas de paiement refusé après coup)
+        if (identifier.equals("blacklisted")) {
+            return player != null && plugin.isBlacklisted(player.getName()) ? "true" : "false";
+        }
+        // « <slot>_<type> » : lu sans découper la chaîne ni créer d'objet, PlaceholderAPI est interrogé à chaque rafraîchissement des menus
+        int separator = identifier.indexOf('_');
+        if (separator <= 0) return null;
+        int slot;
         try {
-            int slot = Integer.parseInt(parts[0]);
-            String type = parts[1];
-
-            SlotData data = slotDataMap.getOrDefault(slot, new SlotData("", new String[]{"", "", ""}, System.currentTimeMillis(), 0));
-            if (data.getRemainingTime() <= 0) {
-                // remove(clé, valeur) : ne retire pas un slot réattribué entre-temps par le thread principal
-                slotDataMap.remove(slot, data);
-                return getDefaultValueForPlaceholder();
-            }
-
-            switch (type) {
-                case "player":
-                    return data.getPlayerName();
-                case "message1":
-                    return data.getMessageLine(0);
-                case "message2":
-                    return data.getMessageLine(1);
-                case "message3":
-                    return data.getMessageLine(2);
-                case "time":
-                    return String.valueOf(data.getRemainingTime() / 1000);
-                case "timeformatted":
-                    return formatTime(data.getRemainingTime());
-                default:
-                    return null;
-            }
+            slot = Integer.parseInt(identifier, 0, separator, 10);
         } catch (NumberFormatException e) {
             return null;
+        }
+        int end = identifier.indexOf('_', separator + 1);
+        String type = end < 0 ? identifier.substring(separator + 1) : identifier.substring(separator + 1, end);
+        if (type.isEmpty()) return null;
+
+        SlotData data = slotDataMap.get(slot);
+        long remaining = data == null ? 0 : data.getRemainingTime();
+        if (remaining <= 0) {
+            // remove(clé, valeur) : ne retire pas un slot réattribué entre-temps par le thread principal
+            if (data != null) slotDataMap.remove(slot, data);
+            return getDefaultValueForPlaceholder();
+        }
+
+        switch (type) {
+            case "player":
+                return data.getPlayerName();
+            case "message1":
+                return data.getMessageLine(0);
+            case "message2":
+                return data.getMessageLine(1);
+            case "message3":
+                return data.getMessageLine(2);
+            case "time":
+                return String.valueOf(remaining / 1000);
+            case "timeformatted":
+                return formatTime(remaining);
+            default:
+                return null;
         }
     }
 
     public void setSlotData(int slot, String playerName, String message, long remainingTime) {
         String[] lines = splitMessageIntoLines(message);
-        slotDataMap.put(slot, new SlotData(playerName, lines, System.currentTimeMillis(), remainingTime));
+        slotDataMap.put(slot, new SlotData(playerName, lines, message, System.currentTimeMillis(), remainingTime));
     }
 
     public void removeSlotData(int slot) {
@@ -91,7 +99,7 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     public void updateSlotMessage(int slot, String message) {
         SlotData currentData = slotDataMap.get(slot);
         if (currentData != null) {
-            slotDataMap.put(slot, new SlotData(currentData.playerName, splitMessageIntoLines(message), currentData.startTime, currentData.duration));
+            slotDataMap.put(slot, new SlotData(currentData.playerName, splitMessageIntoLines(message), message, currentData.startTime, currentData.duration));
         }
     }
 
@@ -106,7 +114,11 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     }
 
     private String[] splitMessageIntoLines(String message) {
-        int max = plugin.getLongueurLigne();
+        return splitMessageIntoLines(message, plugin.getLongueurLigne());
+    }
+
+    /** Coupe le message en trois lignes d'au plus {@code max} caractères, la couleur de la ligne précédente reprise en tête. */
+    static String[] splitMessageIntoLines(String message, int max) {
         String[] words = message.split(" ");
         String[] lines = new String[]{"", "", ""};
         StringBuilder currentLine = new StringBuilder();
@@ -159,7 +171,7 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         return lines;
     }
 
-    private void assignLine(String[] lines, StringBuilder currentLine) {
+    private static void assignLine(String[] lines, StringBuilder currentLine) {
         for (int i = 0; i < lines.length; i++) {
             if (lines[i].isEmpty()) {
                 lines[i] = currentLine.toString().trim();
@@ -173,12 +185,19 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         long hours = timeInMillis / 3600000;
         long minutes = (timeInMillis % 3600000) / 60000;
         long seconds = (timeInMillis % 60000) / 1000;
-        return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+        StringBuilder text = new StringBuilder(8);
+        if (hours < 10) text.append('0');
+        text.append(hours).append(':');
+        if (minutes < 10) text.append('0');
+        text.append(minutes).append(':');
+        if (seconds < 10) text.append('0');
+        return text.append(seconds).toString();
     }
 
+    /** Le slot est à ce joueur et n'a pas expiré (un slot expiré ne retient plus son message ni ne le fait taire dans le chat). */
     public boolean isSlotOccupiedByPlayer(int slot, String playerName) {
         SlotData data = slotDataMap.get(slot);
-        return data != null && data.getPlayerName().equalsIgnoreCase(playerName);
+        return data != null && data.getRemainingTime() > 0 && data.getPlayerName().equalsIgnoreCase(playerName);
     }
 
     private String getDefaultValueForPlaceholder() {
@@ -212,14 +231,27 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     public static class SlotData {
         private final String playerName;
         private final String[] messageLines;
+        // Message tel que saisi : c'est lui qu'on enregistre. Les lignes sont déjà coupées et recolorées, les recouper à
+        // chaque chargement ajoutait des codes couleur et rognait le texte à chaque redémarrage.
+        private final String rawMessage;
         private final long startTime;
         private final long duration;
 
         public SlotData(String playerName, String[] messageLines, long startTime, long duration) {
+            this(playerName, messageLines, String.join(" ", messageLines), startTime, duration);
+        }
+
+        public SlotData(String playerName, String[] messageLines, String rawMessage, long startTime, long duration) {
             this.playerName = playerName;
             this.messageLines = messageLines;
+            this.rawMessage = rawMessage;
             this.startTime = startTime;
             this.duration = duration;
+        }
+
+        /** Message tel que le joueur l'a saisi (vide tant qu'il n'a rien écrit). */
+        public String getRawMessage() {
+            return rawMessage;
         }
 
         public String[] getMessageLines() {

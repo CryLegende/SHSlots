@@ -28,6 +28,8 @@ messages:
   invalidSlotNumber: '&7&l« &c&lSH &8&l» &7Le numéro de slot doit être entre &c1 &7et
     &c3&7.'
   invalidSlotNumberFormat: '&7&l« &c&lSH &8&l» &cNuméro de slot invalide.'
+  invalidDuration: '&7&l« &c&lSH &8&l» &cDurée invalide, exemple : &71h30m&c.'
+  slotNoLongerOccupied: '&7&l« &c&lSH &8&l» &cCe slot n''est plus occupé.'
   enterMessageForSlot: '&7&l« &e&lSH &8&l» &fEntrez dans le chat le message pour ce
     slot...'
   playerNotFound: '&7&l« &c&lSH &8&l» &cJoueur non trouvé.'

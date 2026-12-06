@@ -177,6 +177,12 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
+        // Durée absente, illisible ou nulle (« none » lu par un menu dont le slot vient d'expirer) : aucun slot n'est créé
+        if (ChatListener.parseDuration(args[3]) <= 0) {
+            sender.sendMessage(plugin.getColoredMessage("messages.invalidDuration", "§cDurée invalide (exemple : 1h30m)."));
+            return;
+        }
+
         if (plugin.network() != null) {
             handleSetNetwork(sender, slot, targetPlayerName, args[3]);
             return;
@@ -346,8 +352,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(plugin.getColoredMessage("messages.blacklistRemoved", "§aJoueur retiré de la blacklist."));
             }
         }
-        plugin.getConfig().set("blacklist", blacklist);
-        plugin.saveConfig();
+        plugin.saveBlacklist();
     }
 
 

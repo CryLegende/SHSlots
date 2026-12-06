@@ -11,10 +11,10 @@ import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -36,6 +36,9 @@ public class SHSlots extends JavaPlugin {
 
     /** Sections de config.yml qui sont des données du serveur : rien n'y est ajouté depuis le jar. */
     private static final String[] CONTENUS_CONFIG = {"blacklist"};
+
+    // Textes de config.yml et messages.yml : codes § déjà posés par ChatColor, y compris les couleurs hexadécimales
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
     private PlaceholderHandler placeholderHandler;
     private Map<String, CommandData> awaitingResponse;
@@ -133,9 +136,10 @@ public class SHSlots extends JavaPlugin {
             // les données sont dans la base : slots_data.json, users.yml et config.yml ne sont pas réécrits
             network.close();
         } else if (placeholderHandler != null && blacklistedPlayers != null) {
-            // Rien à écrire si onEnable a échoué avant le chargement : on n'efface pas les données sauvegardées
+            // Rien à écrire si onEnable a échoué avant le chargement : on n'efface pas les données sauvegardées.
+            // La blacklist est écrite à chaque changement : config.yml n'est pas réécrit à l'arrêt (une modification
+            // faite à la main depuis le dernier rechargement serait sinon écrasée).
             saveSlotsData();
-            saveBlacklist();
         }
     }
 
@@ -193,7 +197,7 @@ public class SHSlots extends JavaPlugin {
         messages = loaded;
         // La blacklist est une donnée tenue en mémoire : on la remet dans la configuration relue
         if (network == null) {
-            getConfig().set("blacklist", blacklistedPlayers);
+            getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
         }
         maxSlots = getConfig().getInt("max_slots", 6);
         lireDelais();
@@ -262,6 +266,12 @@ public class SHSlots extends JavaPlugin {
 
     public List<String> getBlacklistedPlayers() {
         return blacklistedPlayers;
+    }
+
+    /** Ce pseudo est dans la blacklist (lisible depuis n'importe quel fil : PlaceholderAPI, chat). */
+    public boolean isBlacklisted(String playerName) {
+        List<String> list = blacklistedPlayers;
+        return list != null && list.contains(playerName.toLowerCase(java.util.Locale.ROOT));
     }
 
     /** Mode réseau : remplace la blacklist par celle de la base. */
@@ -343,11 +353,13 @@ public class SHSlots extends JavaPlugin {
     // --- DATA LOADING/SAVING ---
 
     private void loadBlacklist() {
-        this.blacklistedPlayers = getConfig().getStringList("blacklist");
+        // liste concurrente : lue par PlaceholderAPI depuis d'autres fils, modifiée par les commandes et le menu
+        this.blacklistedPlayers = new CopyOnWriteArrayList<>(getConfig().getStringList("blacklist"));
     }
 
-    private void saveBlacklist() {
-        getConfig().set("blacklist", this.blacklistedPlayers);
+    /** Écrit la blacklist dans config.yml, à chaque changement. */
+    void saveBlacklist() {
+        getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
         saveConfig();
     }
 
@@ -388,7 +400,7 @@ public class SHSlots extends JavaPlugin {
             slotObject.put("slot", entry.getKey());
             PlaceholderHandler.SlotData data = entry.getValue();
             slotObject.put("playerName", data.getPlayerName());
-            slotObject.put("message", String.join(" ", data.getMessageLines()));
+            slotObject.put("message", data.getRawMessage());
             slotObject.put("time", data.getRemainingTime());
             slotsArray.add(slotObject);
         }
@@ -460,15 +472,12 @@ public class SHSlots extends JavaPlugin {
     }
 
     private void sendAnnouncement(List<String> messages, String hoverText, String clickCommand, String sponsor) {
+        Component hover = LEGACY.deserialize(hoverText);
+        ClickEvent click = ClickEvent.runCommand(clickCommand.replace("%sponsor%", sponsor));
         for (String message : messages) {
-            TextComponent component = new TextComponent(message);
-            component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(hoverText).create()));
-
-            String formattedCommand = clickCommand.replace("%sponsor%", sponsor);
-            component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, formattedCommand));
-
+            Component component = LEGACY.deserialize(message).hoverEvent(HoverEvent.showText(hover)).clickEvent(click);
             for (Player player : Bukkit.getOnlinePlayers()) {
-                player.spigot().sendMessage(component);
+                player.sendMessage(component);
             }
         }
     }

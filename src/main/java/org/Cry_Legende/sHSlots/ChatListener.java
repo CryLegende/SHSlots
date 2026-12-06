@@ -91,31 +91,28 @@ public class ChatListener implements Listener {
     private static final Pattern DURATION = Pattern.compile("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?|(\\d+)");
 
     /**
-     * Analyse une chaîne de durée (ex: "1h30m10s", "5m", "30") et la convertit en millisecondes.
+     * Analyse une chaîne de durée (ex: "1h30m10s", "5m", "30") et la convertit en millisecondes. Renvoie 0 pour un
+     * texte qui n'est pas une durée (ou trop grande pour un long) : l'appelant la refuse.
      */
     public static long parseDuration(String durationStr) {
-        // Nombre seul = secondes (la première alternative du motif le capturait en vide, soit 0)
-        if (durationStr.matches("\\d+")) {
-            return Long.parseLong(durationStr) * 1000;
-        }
-        Matcher matcher = DURATION.matcher(durationStr);
-
-        if (!matcher.find()) {
+        try {
+            // Nombre seul = secondes (la première alternative du motif le capturait en vide, soit 0)
+            if (durationStr.matches("\\d+")) {
+                return Math.multiplyExact(Long.parseLong(durationStr), 1000L);
+            }
+            Matcher matcher = DURATION.matcher(durationStr);
+            if (!matcher.matches()) {
+                return 0;
+            }
+            if (matcher.group(4) != null) {
+                return Math.multiplyExact(Long.parseLong(matcher.group(4)), 1000L);
+            }
+            long hours = matcher.group(1) != null ? Math.multiplyExact(Long.parseLong(matcher.group(1)), 3600000L) : 0;
+            long minutes = matcher.group(2) != null ? Math.multiplyExact(Long.parseLong(matcher.group(2)), 60000L) : 0;
+            long seconds = matcher.group(3) != null ? Math.multiplyExact(Long.parseLong(matcher.group(3)), 1000L) : 0;
+            return Math.addExact(Math.addExact(hours, minutes), seconds);
+        } catch (ArithmeticException | NumberFormatException e) {
             return 0;
         }
-
-        if (matcher.group(4) != null) {
-            return Long.parseLong(matcher.group(4)) * 1000;
-        }
-
-        String hoursStr = matcher.group(1);
-        String minutesStr = matcher.group(2);
-        String secondsStr = matcher.group(3);
-
-        long hours = hoursStr != null ? Long.parseLong(hoursStr) * 3600000 : 0;
-        long minutes = minutesStr != null ? Long.parseLong(minutesStr) * 60000 : 0;
-        long seconds = secondsStr != null ? Long.parseLong(secondsStr) * 1000 : 0;
-
-        return hours + minutes + seconds;
     }
 }

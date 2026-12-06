@@ -257,7 +257,7 @@ public class AdminGuiManager implements Listener {
         PlaceholderHandler handler = plugin.getPlaceholderHandler();
 
         if (!handler.isSlotOccupied(slotId)) {
-            player.sendMessage(color("&cCe slot n'est plus occupé."));
+            player.sendMessage(color(plugin.messages().string("messages.slotNoLongerOccupied", "&cCe slot n'est plus occupé.")));
             openSlotsListMenu(player);
             return;
         }
@@ -370,8 +370,7 @@ public class AdminGuiManager implements Listener {
                         return;
                     }
                     plugin.getBlacklistedPlayers().remove(name.toLowerCase());
-                    plugin.getConfig().set("blacklist", plugin.getBlacklistedPlayers());
-                    plugin.saveConfig();
+                    plugin.saveBlacklist();
                     plugin.getPlayerDataManager().removeBlacklistDate(name);
                     player.sendMessage(color(plugin.messages().string("messages.blacklistRemoved")));
                     son(player, "validation");
@@ -404,8 +403,7 @@ public class AdminGuiManager implements Listener {
                     }
                     if (!plugin.getBlacklistedPlayers().contains(name.toLowerCase())) {
                         plugin.getBlacklistedPlayers().add(name.toLowerCase());
-                        plugin.getConfig().set("blacklist", plugin.getBlacklistedPlayers());
-                        plugin.saveConfig();
+                        plugin.saveBlacklist();
                         plugin.getPlayerDataManager().setBlacklistDate(name);
                         player.sendMessage(color(plugin.messages().string("messages.blacklistAdded")));
                         son(player, "validation");
@@ -488,8 +486,7 @@ public class AdminGuiManager implements Listener {
                         plugin.saveSlotsData();
                         if (!plugin.getBlacklistedPlayers().contains(target.toLowerCase())) {
                             plugin.getBlacklistedPlayers().add(target.toLowerCase());
-                            plugin.getConfig().set("blacklist", plugin.getBlacklistedPlayers());
-                            plugin.saveConfig();
+                            plugin.saveBlacklist();
                             plugin.getPlayerDataManager().setBlacklistDate(target);
                         }
                         player.sendMessage(color(plugin.messages().string("messages.slotFreedBlacklisted", "&c{player} blacklisté et slot libéré.").replace("{player}", target)));

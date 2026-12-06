@@ -5,10 +5,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public class PlayerDataManager {
 
@@ -26,21 +30,22 @@ public class PlayerDataManager {
     }
 
     private void load() {
-        if (!file.exists()) {
-            try {
-                file.createNewFile();
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
         config = YamlConfiguration.loadConfiguration(file);
     }
 
+    /** users.yml est écrit à côté puis déplacé : un arrêt brutal ne laisse jamais un fichier tronqué. */
     public void save() {
+        File temp = new File(file.getParentFile(), file.getName() + ".tmp");
         try {
-            config.save(file);
+            config.save(temp);
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Écriture de users.yml impossible : " + e.getMessage());
+            temp.delete();
         }
     }
 
