@@ -309,7 +309,7 @@ public class AdminGuiManager implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
-        InventoryHolder holder = event.getInventory().getHolder();
+        InventoryHolder holder = event.getInventory().getHolder(false);
 
         if (holder instanceof AdminMenuHolder || holder instanceof BlacklistMenuHolder ||
             holder instanceof OnlinePlayersMenuHolder || holder instanceof SlotsListMenuHolder ||
@@ -500,7 +500,7 @@ public class AdminGuiManager implements Listener {
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        InventoryHolder holder = event.getInventory().getHolder();
+        InventoryHolder holder = event.getInventory().getHolder(false);
         if (holder instanceof AdminMenuHolder || holder instanceof BlacklistMenuHolder ||
             holder instanceof OnlinePlayersMenuHolder || holder instanceof SlotsListMenuHolder ||
             holder instanceof SlotDetailsMenuHolder) {
