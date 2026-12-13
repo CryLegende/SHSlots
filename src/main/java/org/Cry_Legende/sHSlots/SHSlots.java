@@ -164,7 +164,7 @@ public class SHSlots extends JavaPlugin {
     /**
      * Relit config.yml et messages.yml. Les deux sont lus à part et ne remplacent l'état en cours que s'ils sont
      * valides ; sinon l'ancienne configuration reste active. Les slots (slots_data.json), les derniers
-     * messages (users.yml) et la blacklist ne sont pas touchés .
+     * messages (users.yml) et la blacklist ne sont pas touchés.
      */
     void reload() throws ReloadException {
         String file = "config.yml";
