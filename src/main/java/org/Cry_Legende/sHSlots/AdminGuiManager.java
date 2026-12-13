@@ -360,15 +360,6 @@ public class AdminGuiManager implements Listener {
                     openMainAdminMenu(player);
                 } else if (clicked.getType() == Material.PLAYER_HEAD) {
                     String name = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
-                    if (plugin.network() != null) {
-                        plugin.network().blacklistRemove(name.toLowerCase()).whenComplete((removed, error) -> plugin.runMain(() -> {
-                            if (failed(player, error)) return;
-                            player.sendMessage(color(plugin.messages().string("messages.blacklistRemoved")));
-                            son(player, "validation");
-                            openBlacklistMenu(player, menu.getPage());
-                        }));
-                        return;
-                    }
                     plugin.getBlacklistedPlayers().remove(name.toLowerCase());
                     plugin.saveBlacklist();
                     plugin.getPlayerDataManager().removeBlacklistDate(name);
@@ -390,17 +381,6 @@ public class AdminGuiManager implements Listener {
                     openBlacklistMenu(player, 1);
                 } else if (clicked.getType() == Material.PLAYER_HEAD) {
                     String name = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
-                    if (plugin.network() != null) {
-                        if (!plugin.getBlacklistedPlayers().contains(name.toLowerCase())) {
-                            plugin.network().blacklistAdd(name.toLowerCase()).whenComplete((added, error) -> plugin.runMain(() -> {
-                                if (failed(player, error)) return;
-                                player.sendMessage(color(plugin.messages().string("messages.blacklistAdded")));
-                                son(player, "validation");
-                                openOnlinePlayersMenu(player, menu.getPage());
-                            }));
-                        }
-                        return;
-                    }
                     if (!plugin.getBlacklistedPlayers().contains(name.toLowerCase())) {
                         plugin.getBlacklistedPlayers().add(name.toLowerCase());
                         plugin.saveBlacklist();
@@ -443,17 +423,6 @@ public class AdminGuiManager implements Listener {
                         son(player, "refus");
                         return;
                     }
-                    if (plugin.network() != null) {
-                        PlaceholderHandler.SlotData current = plugin.getPlaceholderHandler().getSlotDataMap().get(slotId);
-                        String owner = current == null ? null : current.getPlayerName();
-                        plugin.network().freeSlot(slotId, owner).whenComplete((freed, error) -> plugin.runMain(() -> {
-                            if (failed(player, error)) return;
-                            player.sendMessage(color(plugin.messages().string("messages.slotFreed", "&aSlot libéré.")));
-                            son(player, "validation");
-                            openSlotsListMenu(player);
-                        }));
-                        return;
-                    }
                     plugin.getPlaceholderHandler().removeSlotData(slotId);
                     plugin.saveSlotsData();
                     player.sendMessage(color(plugin.messages().string("messages.slotFreed", "&aSlot libéré.")));
@@ -465,21 +434,6 @@ public class AdminGuiManager implements Listener {
                         return;
                     }
                     PlaceholderHandler.SlotData data = plugin.getPlaceholderHandler().getSlotDataMap().get(slotId);
-                    if (data != null && plugin.network() != null) {
-                        String target = data.getPlayerName();
-                        plugin.network().freeSlot(slotId, target)
-                            .thenCompose(freed -> plugin.network().blacklistAdd(target.toLowerCase()))
-                            .whenComplete((added, error) -> plugin.runMain(() -> {
-                                if (failed(player, error)) {
-                                    openSlotsListMenu(player);
-                                    return;
-                                }
-                                player.sendMessage(color(plugin.messages().string("messages.slotFreedBlacklisted", "&c{player} blacklisté et slot libéré.").replace("{player}", target)));
-                                son(player, "validation");
-                                openSlotsListMenu(player);
-                            }));
-                        return;
-                    }
                     if (data != null) {
                         String target = data.getPlayerName();
                         plugin.getPlaceholderHandler().removeSlotData(slotId);
@@ -509,13 +463,6 @@ public class AdminGuiManager implements Listener {
     }
 
     // --- HELPERS ---
-
-    /** Mode réseau : prévient l'administrateur si la base n'a pas répondu. Vrai en cas d'erreur. */
-    private boolean failed(Player player, Throwable error) {
-        if (error == null) return false;
-        player.sendMessage(plugin.networkMessage("database_error"));
-        return true;
-    }
 
     private ItemStack createItem(Material mat, String name, List<String> lore) {
         ItemStack item = new ItemStack(mat);

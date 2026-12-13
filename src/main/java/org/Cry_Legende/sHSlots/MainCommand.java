@@ -1,6 +1,5 @@
 package org.Cry_Legende.sHSlots;
 
-import org.Cry_Legende.sHSlots.network.SlotsDb;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -30,17 +29,16 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     }
 
     /** Sous-commandes d'administration, dans l'ordre de la ligne d'usage ; le nœud est shslots.admin.<nom>. */
-    private static final List<String> SUBS = List.of("set", "remove", "blacklist", "menu", "import", "list", "reload");
+    private static final List<String> SUBS = List.of("set", "remove", "blacklist", "menu", "list", "reload");
 
     private boolean can(CommandSender sender, String sub) {
         return sender.hasPermission("shslots.admin." + sub);
     }
 
-    /** Sous-commandes que l'expéditeur peut utiliser ; import n'existe qu'en mode réseau. */
+    /** Sous-commandes que l'expéditeur peut utiliser. */
     private List<String> allowed(CommandSender sender) {
         List<String> allowed = new ArrayList<>();
         for (String sub : SUBS) {
-            if (sub.equals("import") && plugin.network() == null) continue;
             if (can(sender, sub)) allowed.add(sub);
         }
         return allowed;
@@ -73,9 +71,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 break;
             case "blacklist":
                 handleBlacklist(sender, args);
-                break;
-            case "import":
-                handleImport(sender);
                 break;
             case "menu":
                 if (sender instanceof Player) {
@@ -183,11 +178,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        if (plugin.network() != null) {
-            handleSetNetwork(sender, slot, targetPlayerName, args[3]);
-            return;
-        }
-
         Player targetPlayer = Bukkit.getPlayer(targetPlayerName);
         if (targetPlayer == null) {
             sender.sendMessage(plugin.getColoredMessage("messages.playerNotFound", "§cJoueur non trouvé."));
@@ -233,50 +223,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         targetPlayer.sendMessage(plugin.getColoredMessage("messages.enterMessageForSlot", "§eEntrez le message pour le slot %slot%...").replace("%slot%", String.valueOf(slot)));
     }
 
-    /**
-     * Mode réseau : le joueur visé peut être sur un autre serveur. La base tranche « slot occupé » et « déjà un slot »,
-     * puis le bus invite le joueur à saisir son message dans le chat du serveur où il se trouve.
-     */
-    private void handleSetNetwork(CommandSender sender, int slot, String typedName, String duration) {
-        NetworkSlots net = plugin.network();
-        // Ce serveur d'abord (un début de pseudo est accepté comme en mode local), puis le reste du réseau
-        Player local = Bukkit.getPlayer(typedName);
-        String targetPlayerName = local != null ? local.getName() : net.find(typedName).orElse(null);
-        if (targetPlayerName == null) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerNotFound", "§cJoueur non trouvé."));
-            return;
-        }
-        if (plugin.getBlacklistedPlayers().contains(targetPlayerName.toLowerCase())) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerBlacklisted", "§cCe joueur est blacklisté."));
-            return;
-        }
-
-        long durationInMilliseconds = ChatListener.parseDuration(duration);
-        net.assign(slot, targetPlayerName, durationInMilliseconds).whenComplete((result, error) -> plugin.runMain(() -> {
-            if (error != null) {
-                sender.sendMessage(plugin.networkMessage("database_error"));
-            } else if (result == SlotsDb.AssignResult.SLOT_OCCUPIED) {
-                sender.sendMessage(plugin.getColoredMessage("messages.slotOccupied", "§cCe slot est déjà occupé."));
-            } else if (result == SlotsDb.AssignResult.ALREADY_OWNS) {
-                sender.sendMessage(plugin.getColoredMessage("messages.alreadyOwnsSlot", "§cCe joueur possède déjà un slot."));
-            }
-        }));
-    }
-
-    /** /shslots import : reprend slots_data.json, users.yml et la blacklist de config.yml dans la base du réseau. */
-    private void handleImport(CommandSender sender) {
-        plugin.network().importLegacy().whenComplete((counts, error) -> plugin.runMain(() -> {
-            if (error != null) {
-                plugin.getLogger().warning("Importation impossible : " + (error.getCause() != null ? error.getCause() : error));
-                sender.sendMessage(plugin.networkMessage("import_error"));
-            } else {
-                sender.sendMessage(plugin.networkMessage("import_success")
-                    .replace("%SLOTS%", String.valueOf(counts.slots()))
-                    .replace("%USERS%", String.valueOf(counts.users())));
-            }
-        }));
-    }
-
     private void handleRemove(CommandSender sender, String[] args) {
         if (args.length != 2) {
             sender.sendMessage(plugin.getColoredMessage("messages.removeUsage", "§cUsage: /shslots remove <pseudo>"));
@@ -284,18 +230,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
 
         String targetPlayerName = args[1];
-        if (plugin.network() != null) {
-            plugin.network().removeByPlayer(targetPlayerName).whenComplete((removed, error) -> plugin.runMain(() -> {
-                if (error != null) {
-                    sender.sendMessage(plugin.networkMessage("database_error"));
-                } else if (!removed) {
-                    sender.sendMessage(plugin.getColoredMessage("messages.playerNotInSlot", "§cCe joueur ne possède aucun slot."));
-                } else {
-                    sender.sendMessage(plugin.getColoredMessage("messages.playerRemoved", "§aLe joueur a été retiré du slot."));
-                }
-            }));
-            return;
-        }
         placeholderHandler.purgeExpired();
         int slot = placeholderHandler.getSlotByPlayerName(targetPlayerName);
 
@@ -325,10 +259,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         String action = args[1].toLowerCase();
         String playerName = args[2].toLowerCase();
-        if (plugin.network() != null) {
-            handleBlacklistNetwork(sender, action, playerName);
-            return;
-        }
         List<String> blacklist = plugin.getBlacklistedPlayers();
 
         if (action.equals("add")) {
@@ -353,26 +283,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
         }
         plugin.saveBlacklist();
-    }
-
-
-    /** Mode réseau : la blacklist est dans la base partagée, config.yml n'est pas réécrit. */
-    private void handleBlacklistNetwork(CommandSender sender, String action, String playerName) {
-        NetworkSlots net = plugin.network();
-        boolean add = action.equals("add");
-        (add ? net.blacklistAdd(playerName) : net.blacklistRemove(playerName)).whenComplete((changed, error) -> plugin.runMain(() -> {
-            if (error != null) {
-                sender.sendMessage(plugin.networkMessage("database_error"));
-            } else if (add) {
-                sender.sendMessage(changed
-                    ? plugin.getColoredMessage("messages.blacklistAdded", "§aJoueur ajouté à la blacklist.")
-                    : plugin.getColoredMessage("messages.blacklistAlreadyAdded", "§eCe joueur est déjà dans la blacklist."));
-            } else {
-                sender.sendMessage(changed
-                    ? plugin.getColoredMessage("messages.blacklistRemoved", "§aJoueur retiré de la blacklist.")
-                    : plugin.getColoredMessage("messages.blacklistNotPresent", "§eCe joueur n'est pas dans la blacklist."));
-            }
-        }));
     }
 
     @Override

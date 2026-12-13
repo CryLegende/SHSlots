@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Level;
 
 public class SHSlots extends JavaPlugin {
 
@@ -55,8 +54,6 @@ public class SHSlots extends JavaPlugin {
     private volatile List<String> blacklistedPlayers;
     private BukkitTask announcementTask;
 
-    // Mode réseau (SHNetwork présent) : null en mode local
-    private NetworkSlots network;
     private volatile Messages messages;
 
     // Managers
@@ -110,32 +107,18 @@ public class SHSlots extends JavaPlugin {
             getLogger().warning("Erreur lors de l'enregistrement de PlaceholderHandler.");
         }
 
-        // Chargement des données : avec SHNetwork, la base partagée les fournit (relue par NetworkSlots)
-        network = openNetwork();
-        if (network == null) {
-            loadSlotsData();
-            loadBlacklist();
-        } else {
-            blacklistedPlayers = new CopyOnWriteArrayList<>();
-        }
+        // Chargement des données
+        loadSlotsData();
+        loadBlacklist();
 
         // Annonces
         loadAnnouncement();
-
-        // Avec SHNetwork, seul le serveur meneur annonce : sa tâche démarre quand il est désigné
-        if (network == null) {
-            startAnnouncementTask();
-        } else {
-            network.start();
-        }
+        startAnnouncementTask();
     }
 
     @Override
     public void onDisable() {
-        if (network != null) {
-            // les données sont dans la base : slots_data.json, users.yml et config.yml ne sont pas réécrits
-            network.close();
-        } else if (placeholderHandler != null && blacklistedPlayers != null) {
+        if (placeholderHandler != null && blacklistedPlayers != null) {
             // Rien à écrire si onEnable a échoué avant le chargement : on n'efface pas les données sauvegardées.
             // La blacklist est écrite à chaque changement : config.yml n'est pas réécrit à l'arrêt (une modification
             // faite à la main depuis le dernier rechargement serait sinon écrasée).
@@ -180,8 +163,8 @@ public class SHSlots extends JavaPlugin {
 
     /**
      * Relit config.yml et messages.yml. Les deux sont lus à part et ne remplacent l'état en cours que s'ils sont
-     * valides ; sinon l'ancienne configuration reste active. Les slots (slots_data.json ou base), les derniers
-     * messages (users.yml) et la blacklist ne sont pas touchés ; la section reseau ne se recharge pas à chaud.
+     * valides ; sinon l'ancienne configuration reste active. Les slots (slots_data.json), les derniers
+     * messages (users.yml) et la blacklist ne sont pas touchés .
      */
     void reload() throws ReloadException {
         String file = "config.yml";
@@ -196,17 +179,11 @@ public class SHSlots extends JavaPlugin {
         reloadConfig();
         messages = loaded;
         // La blacklist est une donnée tenue en mémoire : on la remet dans la configuration relue
-        if (network == null) {
-            getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
-        }
+        getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
         maxSlots = getConfig().getInt("max_slots", 6);
         lireDelais();
         loadAnnouncement();
-        if (network == null) {
-            startAnnouncementTask();
-        } else {
-            network.restartAnnouncement();
-        }
+        startAnnouncementTask();
     }
 
     /** Délai de saisie du message et longueur des lignes du message, lus dans config.yml. */
@@ -274,80 +251,18 @@ public class SHSlots extends JavaPlugin {
         return list != null && list.contains(playerName.toLowerCase(java.util.Locale.ROOT));
     }
 
-    /** Mode réseau : remplace la blacklist par celle de la base. */
-    void setBlacklist(List<String> names) {
-        this.blacklistedPlayers = new CopyOnWriteArrayList<>(names);
-    }
-
-    /** Mode réseau : un joueur vient d'être ajouté à la blacklist, sa copie locale suit sans attendre la relecture. */
-    void networkBlacklistAdded(String lowerName, String date) {
-        if (!blacklistedPlayers.contains(lowerName)) {
-            blacklistedPlayers.add(lowerName);
-        }
-        playerDataManager.networkSetBlacklistDate(lowerName, date);
-    }
-
-    /** Mode réseau : un joueur vient d'être retiré de la blacklist. */
-    void networkBlacklistRemoved(String lowerName) {
-        blacklistedPlayers.remove(lowerName);
-        playerDataManager.networkSetBlacklistDate(lowerName, null);
-    }
-
-    /** Mode réseau, ou null si ce serveur tient ses slots seul. */
-    NetworkSlots network() {
-        return network;
-    }
-
-    Map<String, CommandData> getAwaitingResponse() {
-        return awaitingResponse;
-    }
-
-    long getAnnouncementIntervalTicks() {
-        return announcementInterval;
-    }
-
     /** Exécute sur le fil principal (appelable de n'importe quel fil). */
     void runMain(Runnable task) {
         Bukkit.getScheduler().runTask(this, task);
     }
 
-    /** Pseudos des joueurs connectés : tout le réseau avec SHNetwork, ce serveur sinon. */
+    /** Pseudos des joueurs connectés à ce serveur. */
     List<String> onlinePlayerNames() {
-        if (network != null) {
-            return network.onlineNames();
-        }
         List<String> names = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
             names.add(player.getName());
         }
         return names;
-    }
-
-    // --- MODE RÉSEAU ---
-
-    /**
-     * Passe en mode réseau si SHNetwork est installé et que reseau.actif est vrai. Les classes qui touchent à SHNetwork
-     * ne sont résolues qu'ici : sans lui, rien n'est chargé et le plugin garde son fonctionnement d'origine.
-     */
-    private NetworkSlots openNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return null;
-        if (!getServer().getPluginManager().isPluginEnabled("SHNetwork")) return null;
-        NetworkSlots net = null;
-        try {
-            net = NetworkSlots.open(this);
-            playerDataManager.useSnapshot(Map.of(), Map.of());
-            getLogger().info("SHNetwork détecté : slots et blacklist en base partagée, une seule annonce pour tout le réseau.");
-            return net;
-        } catch (RuntimeException | LinkageError e) {
-            if (net != null) net.close();
-            getLogger().log(Level.SEVERE, "SHNetwork présent mais mode réseau inutilisable, slots locaux à ce serveur.", e);
-            return null;
-        }
-    }
-
-    /** Texte de messages.yml, avec les codes couleur &. */
-    String networkMessage(String key) {
-        return ChatColor.translateAlternateColorCodes('&', messages.string(key, ""));
     }
 
     // --- DATA LOADING/SAVING ---

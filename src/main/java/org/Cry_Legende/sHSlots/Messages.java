@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.logging.Level;
 
 /**
- * Textes de messages.yml : sections messages et gui, annonce (announcement.message et announcement.hover) et textes
- * du mode réseau à la racine. Une clé absente du fichier prend le texte du jar.
+ * Textes de messages.yml : sections messages et gui, annonce (announcement.message et announcement.hover). Une clé
+ * absente du fichier prend le texte du jar.
  */
 final class Messages {
 
@@ -26,8 +26,7 @@ final class Messages {
     }
 
     /**
-     * Crée messages.yml s'il n'existe pas, et le complète quand il n'a pas encore les sections messages et gui (fichier
-     * du mode réseau seul) : les textes de ces sections, et announcement.message et announcement.hover, sont repris de
+     * Crée messages.yml s'il n'existe pas, et le complète quand il n'a pas encore les sections messages et gui : les textes de ces sections, et announcement.message et announcement.hover, sont repris de
      * config.yml quand il les contient, sinon ceux du jar servent.
      */
     static void prepare(JavaPlugin plugin) {

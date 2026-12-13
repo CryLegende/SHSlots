@@ -1,20 +1,5 @@
-# Messages de SHSlots, codes couleur &. Les textes du mode réseau (SHNetwork) sont à la racine, les messages de la commande
-# dans la section messages, les menus dans gui et l'annonce dans announcement.
-#
-# Mode réseau (SHNetwork), à la racine : %SLOTS% = slots ajoutés à la base et %USERS% = joueurs ajoutés (messages et
-# blacklist) dans import_success.
-
-# Une commande ou une saisie n'a pas pu être enregistrée : la base partagée ne répond pas.
-database_error: "&7&l« &c&lSH &8&l» &7La base des slots &cne répond pas&7, réessayez dans un instant."
-
-# Le joueur a saisi son message mais le slot a été libéré ou réattribué entre-temps.
-slot_lost: "&7&l« &c&lSH &8&l» &7Votre slot &cn'est plus actif&7, votre message n'a pas été enregistré."
-
-# /shslots import terminée. %SLOTS% = slots ajoutés à la base, %USERS% = joueurs ajoutés (messages et blacklist).
-import_success: "&7&l« &a&lSH &8&l» &a%SLOTS%&7 slots et &a%USERS%&7 joueurs importés dans la base du réseau."
-
-# /shslots import : fichier illisible ou base injoignable.
-import_error: "&7&l« &c&lSH &8&l» &7Importation &céchouée&7, voir la console."
+# Messages de SHSlots, codes couleur &. Les messages de la commande sont dans la section messages, les menus dans gui et
+# l'annonce dans announcement.
 
 # Commande /shslots et messages aux joueurs. Placeholders : {commands} sous-commandes permises à l'expéditeur, {file} et
 # {error} fichier illisible et erreur de lecture, {count} nombre de lignes, {slot} {player} {time} {message} un slot
@@ -44,7 +29,7 @@ messages:
   blacklistRemoved: '&7&l« &a&lSH &8&l» &7Joueur retiré de la blacklist.'
   blacklistNotPresent: '&7&l« &6&lSH &8&l» &7Ce joueur n''est pas dans la blacklist.'
   usage: '&7&l« &e&lSH &8&l» &7Utilisation : &e/shslots <{commands}>&7.'
-  reloaded: '&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. La section &ereseau &7de config.yml demande un redémarrage.'
+  reloaded: '&7&l« &a&lSH &8&l» &7Configuration &arechargée&7.'
   reload-failed: '&7&l« &c&lSH &8&l» &7Rechargement &cimpossible&7, &c{file} &7illisible : &c{error}&7. L''ancienne configuration reste active.'
   playerOnly: '&7&l« &c&lSH &8&l» &7Seul un &cjoueur &7peut ouvrir le menu.'
   listHeader: '&7&l« &e&lSH &8&l» &7Slots occupés : &e{count}&7.'
