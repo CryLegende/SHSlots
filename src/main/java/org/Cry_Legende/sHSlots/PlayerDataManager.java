@@ -73,6 +73,16 @@ public class PlayerDataManager {
         return plugin.messages().string("messages.unknownDate", "Date inconnue");
     }
 
+    /** Visites du dernier slot terminé pendant l'absence du joueur, pas encore lues ; -1 quand il n'y a rien. */
+    public int bilan(String playerName) {
+        return config.getInt(playerName.toLowerCase() + ".bilan", -1);
+    }
+
+    public void setBilan(String playerName, int visites) {
+        config.set(playerName.toLowerCase() + ".bilan", visites < 0 ? null : visites);
+        save();
+    }
+
     public void removeBlacklistDate(String playerName) {
         config.set(playerName.toLowerCase() + ".blacklist_date", null);
         save();

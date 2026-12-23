@@ -63,8 +63,7 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         SlotData data = slotDataMap.get(slot);
         long remaining = data == null ? 0 : data.getRemainingTime();
         if (remaining <= 0) {
-            // remove(clé, valeur) : ne retire pas un slot réattribué entre-temps par le thread principal
-            if (data != null) slotDataMap.remove(slot, data);
+            // le retrait se fait sur le fil principal (purgeExpired), qui compte les visites
             return getDefaultValueForPlaceholder();
         }
 
@@ -88,7 +87,12 @@ public class PlaceholderHandler extends PlaceholderExpansion {
 
     public void setSlotData(int slot, String playerName, String message, long remainingTime) {
         String[] lines = splitMessageIntoLines(message);
-        slotDataMap.put(slot, new SlotData(playerName, lines, message, System.currentTimeMillis(), remainingTime));
+        SlotData data = new SlotData(playerName, lines, message, System.currentTimeMillis(), remainingTime);
+        SlotData before = slotDataMap.get(slot);
+        if (before != null && before.playerName.equalsIgnoreCase(playerName)) {
+            data.visitors.addAll(before.visitors);
+        }
+        slotDataMap.put(slot, data);
     }
 
     public void removeSlotData(int slot) {
@@ -98,13 +102,26 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     public void updateSlotMessage(int slot, String message) {
         SlotData currentData = slotDataMap.get(slot);
         if (currentData != null) {
-            slotDataMap.put(slot, new SlotData(currentData.playerName, splitMessageIntoLines(message), message, currentData.startTime, currentData.duration));
+            SlotData data = new SlotData(currentData.playerName, splitMessageIntoLines(message), message, currentData.startTime, currentData.duration);
+            data.visitors.addAll(currentData.visitors);
+            slotDataMap.put(slot, data);
         }
     }
 
-    /** Retire les slots expirés (sinon un ancien slot bloque l'attribution d'un nouveau). */
+    /** Appelé une fois pour chaque slot retiré parce que son temps est écoulé. */
+    private java.util.function.Consumer<SlotData> ended = data -> { };
+
+    void onEnd(java.util.function.Consumer<SlotData> ended) {
+        this.ended = ended;
+    }
+
+    /** Retire les slots expirés (sinon un ancien slot bloque l'attribution d'un nouveau). Fil principal. */
     public void purgeExpired() {
-        slotDataMap.values().removeIf(data -> data.getRemainingTime() <= 0);
+        for (Map.Entry<Integer, SlotData> entry : slotDataMap.entrySet()) {
+            if (entry.getValue().getRemainingTime() <= 0 && slotDataMap.remove(entry.getKey(), entry.getValue())) {
+                ended.accept(entry.getValue());
+            }
+        }
     }
 
     private String[] splitMessageIntoLines(String message) {
@@ -230,6 +247,21 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         private final String rawMessage;
         private final long startTime;
         private final long duration;
+        /** Pseudos, en minuscules, de ceux qui sont venus par ce slot. */
+        private final java.util.Set<String> visitors = ConcurrentHashMap.newKeySet();
+
+        /** Note une visite ; vrai la première fois pour ce joueur. */
+        boolean visiter(String name) {
+            return visitors.add(name.toLowerCase(java.util.Locale.ROOT));
+        }
+
+        int visites() {
+            return visitors.size();
+        }
+
+        java.util.Set<String> visiteurs() {
+            return visitors;
+        }
 
         public SlotData(String playerName, String[] messageLines, long startTime, long duration) {
             this(playerName, messageLines, String.join(" ", messageLines), startTime, duration);

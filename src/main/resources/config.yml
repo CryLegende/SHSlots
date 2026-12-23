@@ -47,18 +47,32 @@ rental:
   item: ECHO_SHARD
   amount: 1
 
-# Secondes laissées au joueur pour écrire dans le chat le message de son slot, après /shslots set ou rent.
+# Le message d'un slot s'écrit dans une fenêtre, modifiable tant que le slot dure (/slotmessage). Secondes laissées pour
+# l'écrire dans le chat aux joueurs dont le client est trop ancien pour la fenêtre.
 delai_saisie: 120
 
 # Caractères au plus par ligne du message d'un slot (placeholders message1 à message3, trois lignes).
 longueur_ligne: 40
 
+# Aveugler le joueur pendant la fenêtre de son annonce (le texte se lit sur fond noir). Demande un redémarrage.
+aveugler-pendant-dialogues: true
+
+# Visites d'un slot : un clic sur l'annonce ou sur la tête du slot dans un menu passe par /slotvisite <pseudo>, qui compte le
+# joueur une fois (ni le sponsor, ni son île) puis lance la commande ci-dessous. Le compte est dit au sponsor à la fin du slot.
+clics:
+  # Lancée au nom du joueur, sans le /. %sponsor% = pseudo du sponsor.
+  commande: "is warps %sponsor%"
+  # Placeholder qui vaut la même chose pour deux joueurs d'une même île (le chef de leur île). Vide : tout le monde compte.
+  placeholder-ile: "%superior_island_leader%"
+  # Commande lancée par le bouton « Recommencer » du message de fin, avec le /.
+  recommencer: "/slots"
+
 # Annonce des slots dans le chat.
 announcement:
   # Minutes entre deux annonces.
   interval: 15
-  # Commande lancée par le clic sur l'annonce.
-  click_command: /msg %sponsor% Bonjour !
+  # Commande lancée par le clic sur l'annonce. /slotvisite compte la visite puis emmène (section clics).
+  click_command: /slotvisite %sponsor%
   # Son joué avec l'annonce, entendu par tous les joueurs : « NOM [volume] [hauteur] », vide ou none = muet.
   sound: "BLOCK_NOTE_BLOCK_CHIME 0.6 1"
 

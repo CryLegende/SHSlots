@@ -10,8 +10,16 @@ softdepend:
   - SHLogs
   - SHSkins
   - Vault
+  - ViaVersion
+  - LiteBans
 
 commands:
+  slotmessage:
+    description: Écrire ou modifier l'annonce de son slot.
+    usage: "/slotmessage [annonce]"
+  slotvisite:
+    description: Aller sur l'île d'un sponsor en comptant la visite (clic sur l'annonce ou le menu).
+    usage: "/slotvisite <pseudo>"
   shslots:
     description: Gestion des slots sponsor.
     usage: "/shslots <set|rent|remove|blacklist|menu|list|reload>"

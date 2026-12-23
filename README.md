@@ -20,6 +20,10 @@ Utilisé sur : **Opale**.
 
 Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la section `blacklist` de `config.yml`.
 
+## Annonce et visites
+
+`/slotmessage [annonce]` écrit l'annonce de son slot : sans texte, une fenêtre avec aperçu (chat sur un client d'avant 1.21.6). `/slotvisite <pseudo>` compte la visite (une fois par joueur, ni le sponsor ni son île, `clics.placeholder-ile`) puis lance `clics.commande`. À la fin du slot, le sponsor lit ce nombre avec un bouton pour réserver à nouveau ; absent, il le lit à sa connexion.
+
 ## Dépendances
 
 - Obligatoires : `PlaceholderAPI`

@@ -37,7 +37,12 @@ class PlaceholdersTest {
         assertEquals("none", handler.onPlaceholderRequest(null, "1_timeformatted"));
         handler.getSlotDataMap().put(3, slot("Vieux", 0));
         assertEquals("none", handler.onPlaceholderRequest(null, "3_player"));
+        java.util.List<String> ended = new java.util.ArrayList<>();
+        handler.onEnd(data -> ended.add(data.getPlayerName()));
+        handler.purgeExpired();
+        handler.purgeExpired();
         assertFalse(handler.getSlotDataMap().containsKey(3));
+        assertEquals(java.util.List.of("Vieux"), ended, "la fin d'un slot se dit une seule fois");
     }
 
     @Test
@@ -87,5 +92,16 @@ class PlaceholdersTest {
             long h = millis / 3600000, m = (millis % 3600000) / 60000, s = (millis % 60000) / 1000;
             assertEquals(String.format("%02d:%02d:%02d", h, m, s), handler.formatTime(millis));
         }
+    }
+
+    @Test
+    void visitsCountOncePerPlayerAndSurviveAMessageChange() {
+        PlaceholderHandler handler = new PlaceholderHandler(null);
+        handler.getSlotDataMap().put(1, slot("Cry", 60_000));
+        PlaceholderHandler.SlotData data = handler.getSlotDataMap().get(1);
+        assertEquals(true, data.visiter("Alice"));
+        assertEquals(false, data.visiter("alice"));
+        data.visiter("Bob");
+        assertEquals(2, handler.getSlotDataMap().get(1).visites());
     }
 }

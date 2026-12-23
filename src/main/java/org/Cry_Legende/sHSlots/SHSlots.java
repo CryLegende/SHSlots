@@ -40,6 +40,9 @@ public class SHSlots extends JavaPlugin {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
     private PlaceholderHandler placeholderHandler;
+    private Annonces annonces;
+    private boolean slotsModified;
+    private int secondsSinceSave;
     private Map<String, CommandData> awaitingResponse;
     private int maxSlots;
     private volatile long delaiSaisieTicks = 2400L;
@@ -93,7 +96,11 @@ public class SHSlots extends JavaPlugin {
         this.placeholderHandler = new PlaceholderHandler(this);
 
         // Listeners & Commandes
-        ChatListener chatListener = new ChatListener(this, awaitingResponse, placeholderHandler, logHandler);
+        ChatListener chatListener = new ChatListener(this, awaitingResponse, placeholderHandler);
+        this.annonces = new Annonces(this);
+        getCommand("slotmessage").setExecutor(annonces);
+        getCommand("slotvisite").setExecutor(annonces);
+        getServer().getPluginManager().registerEvents(annonces, this);
         MainCommand mainCommand = new MainCommand(this, awaitingResponse, placeholderHandler);
 
         getCommand("shslots").setExecutor(mainCommand);
@@ -114,10 +121,62 @@ public class SHSlots extends JavaPlugin {
         // Annonces
         loadAnnouncement();
         startAnnouncementTask();
+
+        // Fin des slots : le bilan des visites part au plus une seconde après ; les visites sont écrites chaque minute
+        placeholderHandler.onEnd(data -> {
+            annonces.slotFini(data);
+            slotsModified = true;
+        });
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            placeholderHandler.purgeExpired();
+            if (slotsModified && ++secondsSinceSave >= 60) {
+                saveSlotsData();
+            }
+        }, 20L, 20L);
+    }
+
+    Annonces annonces() {
+        return annonces;
+    }
+
+    /** Une visite de plus : écrite à la prochaine sauvegarde de la minute. */
+    void slotsModifies() {
+        slotsModified = true;
+    }
+
+    /** Client trop ancien pour la fenêtre : le prochain message du chat devient l'annonce, pendant delai_saisie secondes. */
+    void attendreDansLeChat(Player player, int slot) {
+        String name = player.getName();
+        CommandData commandData = new CommandData(slot, name, "");
+        CommandData previous = awaitingResponse.put(name, commandData);
+        // L'ancien délai retirerait sinon la nouvelle attente avant sa fin
+        if (previous != null) previous.cancelCountdown();
+        BukkitRunnable countdown = new BukkitRunnable() {
+            @Override
+            public void run() {
+                awaitingResponse.remove(name, commandData);
+            }
+        };
+        countdown.runTaskLater(this, delaiSaisieTicks);
+        commandData.setCountdownTask(countdown);
+        player.sendMessage(getColoredMessage("messages.enterMessageForSlot", "&eEntrez le message de votre slot dans le chat.")
+            .replace("%slot%", String.valueOf(slot)));
+    }
+
+    /** L'annonce du slot de ce joueur, couleurs déjà posées : affichée, gardée et journalisée. */
+    void enregistrerMessage(Player player, int slot, String message) {
+        logHandler.logMessage(player.getName(), slot, message);
+        placeholderHandler.updateSlotMessage(slot, message);
+        saveSlotsData();
+        playerDataManager.setLastMessage(player.getName(), message);
+        player.sendMessage(getColoredMessage("messages.slotMessageSet", "&aVotre message a été défini."));
     }
 
     @Override
     public void onDisable() {
+        if (annonces != null) {
+            annonces.arreter();
+        }
         if (placeholderHandler != null && blacklistedPlayers != null) {
             // Rien à écrire si onEnable a échoué avant le chargement : on n'efface pas les données sauvegardées.
             // La blacklist est écrite à chaque changement : config.yml n'est pas réécrit à l'arrêt (une modification
@@ -131,7 +190,7 @@ public class SHSlots extends JavaPlugin {
         announcementInterval = getConfig().getInt("announcement.interval", 10) * 60 * 20;
         announcementMessage = getColoredStringList("announcement.message");
         announcementHover = getColoredMessage("announcement.hover", "&7Cliquez pour plus d'informations.");
-        announcementClickCommand = getConfig().getString("announcement.click_command", "/msg %sponsor% Bonjour !");
+        announcementClickCommand = getConfig().getString("announcement.click_command", "/slotvisite %sponsor%");
         String soundName = getConfig().getString("announcement.sound", "BLOCK_NOTE_BLOCK_CHIME 0.6 1");
         announcementSon = Son.lire(soundName);
         if (announcementSon == null && !Son.muet(soundName)) {
@@ -291,6 +350,12 @@ public class SHSlots extends JavaPlugin {
                 String message = (String) slotObject.get("message");
                 long time = (Long) slotObject.get("time");
                 placeholderHandler.setSlotData(slot, playerName, message, time);
+                JSONArray visitors = (JSONArray) slotObject.get("visitors");
+                if (visitors != null) {
+                    for (Object visitor : visitors) {
+                        placeholderHandler.getSlotDataMap().get(slot).visiter((String) visitor);
+                    }
+                }
             }
         } catch (FileNotFoundException e) {
             // Fichier non trouvé, normal au premier lancement
@@ -309,6 +374,8 @@ public class SHSlots extends JavaPlugin {
 
     /** Sauvegarde les slots (appelée à chaque modification pour ne rien perdre en cas de crash). */
     void saveSlotsData() {
+        slotsModified = false;
+        secondsSinceSave = 0;
         JSONArray slotsArray = new JSONArray();
         for (Map.Entry<Integer, PlaceholderHandler.SlotData> entry : placeholderHandler.getSlotDataMap().entrySet()) {
             JSONObject slotObject = new JSONObject();
@@ -317,6 +384,9 @@ public class SHSlots extends JavaPlugin {
             slotObject.put("playerName", data.getPlayerName());
             slotObject.put("message", data.getRawMessage());
             slotObject.put("time", data.getRemainingTime());
+            JSONArray visitors = new JSONArray();
+            visitors.addAll(data.visiteurs());
+            slotObject.put("visitors", visitors);
             slotsArray.add(slotObject);
         }
 

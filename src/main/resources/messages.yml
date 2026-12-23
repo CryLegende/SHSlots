@@ -23,6 +23,20 @@ messages:
   rentUnavailable: '&7&l« &c&lSH &8&l» &7Réservation &cindisponible &7pour le moment.'
   invalidSlotNumberFormat: '&7&l« &c&lSH &8&l» &cNuméro de slot invalide.'
   invalidDuration: '&7&l« &c&lSH &8&l» &cDurée invalide, exemple : &71h30m&c.'
+  # Fenêtre de l'annonce (/slotmessage)
+  dialogueChamp: '&fVotre annonce'
+  dialogueVide: '&8Aucune annonce pour le moment.'
+  dialogueEnregistrer: '&a&lEnregistrer'
+  dialogueApercu: '&e&lVoir l''aperçu'
+  dialoguePlusTard: '&7Plus tard'
+  slotLater: '&7&l« &e&lSH &8&l» &7Votre slot est gardé, écrivez son annonce depuis &e[/slots]&7.'
+  noSlot: '&7&l« &c&lSH &8&l» &7Vous n''avez &cpas de slot &7en ce moment.'
+  muted: '&7&l« &c&lSH &8&l» &7Vous êtes &crendu muet&7, l''annonce n''est pas enregistrée.'
+  # Fin du slot : {count} = les joueurs venus par l'annonce ou par les menus, puis le bouton cliquable
+  slotEnded: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, &e{count} personnes &7ont cliqué.'
+  slotEndedOne: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, &e1 personne &7a cliqué.'
+  slotEndedNone: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, personne n''a cliqué cette fois.'
+  slotAgain: '&7&l« &e&lSH &8&l» &a&n[Réserver à nouveau]'
   slotNoLongerOccupied: '&7&l« &c&lSH &8&l» &cCe slot n''est plus occupé.'
   enterMessageForSlot: '&7&l« &e&lSH &8&l» &fEntrez dans le chat le message pour ce
     slot...'
@@ -163,6 +177,13 @@ gui:
       - '&8&o(( &4&oCliquez pour sanctionner &8&o))'
     back_button:
       name: '&c&lRetour'
+
+# Haut de la fenêtre de l'annonce ; l'aperçu du texte du joueur s'affiche dessous.
+dialogue:
+  lignes:
+  - '&7&l« &d&lSkyHand &8&l»'
+  - '&fVotre annonce de slot sponsor, lue par tout le monde.'
+  - '&7Aperçu :'
 
 # Annonce des slots dans le chat : texte et survol. L'intervalle, le son et la commande de clic sont dans config.yml.
 announcement:

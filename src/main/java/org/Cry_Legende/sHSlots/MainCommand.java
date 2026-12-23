@@ -8,7 +8,6 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.StringUtil;
 import org.bukkit.ChatColor;
 
@@ -297,27 +296,14 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         return String.format(java.util.Locale.ROOT, "%,.0f", value).replace(',', ' ');
     }
 
-    /** Donne le slot au joueur et attend dans le chat le message qu'il y affichera. */
+    /** Donne le slot au joueur et lui demande l'annonce qu'il y affichera. */
     private void giveSlot(Player targetPlayer, int slot, String duration) {
         String targetPlayerName = targetPlayer.getName();
         placeholderHandler.setSlotData(slot, targetPlayerName, "", ChatListener.parseDuration(duration));
         plugin.saveSlotsData();
-
-        CommandData commandData = new CommandData(slot, targetPlayerName, duration);
-        CommandData previous = awaitingResponse.put(targetPlayerName, commandData);
-        // L'ancien délai retirerait sinon la nouvelle attente avant ses 2 minutes
+        CommandData previous = awaitingResponse.remove(targetPlayerName);
         if (previous != null) previous.cancelCountdown();
-
-        BukkitRunnable countdownTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                awaitingResponse.remove(targetPlayerName, commandData);
-            }
-        };
-        countdownTask.runTaskLater(this.plugin, plugin.getDelaiSaisieTicks());
-        commandData.setCountdownTask(countdownTask);
-
-        targetPlayer.sendMessage(plugin.getColoredMessage("messages.enterMessageForSlot", "§eEntrez le message pour le slot %slot%...").replace("%slot%", String.valueOf(slot)));
+        plugin.annonces().demander(targetPlayer);
     }
 
     private void handleRemove(CommandSender sender, String[] args) {

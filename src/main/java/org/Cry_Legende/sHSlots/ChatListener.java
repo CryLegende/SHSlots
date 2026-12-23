@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHSlots;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,13 +16,10 @@ public class ChatListener implements Listener {
     private final SHSlots plugin;
     private final Map<String, CommandData> awaitingResponse;
     private final PlaceholderHandler placeholderHandler;
-    private final LogHandler logHandler;
-
-    public ChatListener(SHSlots plugin, Map<String, CommandData> awaitingResponse, PlaceholderHandler placeholderHandler, LogHandler logHandler) {
+    public ChatListener(SHSlots plugin, Map<String, CommandData> awaitingResponse, PlaceholderHandler placeholderHandler) {
         this.plugin = plugin;
         this.awaitingResponse = awaitingResponse;
         this.placeholderHandler = placeholderHandler;
-        this.logHandler = logHandler;
     }
 
     // Priorité LOWEST pour capturer avant tout le monde
@@ -43,24 +39,9 @@ public class ChatListener implements Listener {
         // On annule pour ne pas que ça sorte dans le chat
         event.setCancelled(true);
 
-        // Couleur
-        String rawMessage = event.getMessage();
-        String coloredMessage = ChatColor.translateAlternateColorCodes('&', rawMessage);
-
-        // Journal SHLogs (écrit hors du thread principal)
-        logHandler.logMessage(playerName, commandData.getSlot(), coloredMessage);
-
         // Le reste touche aux données partagées : thread principal
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            // Mise à jour Placeholder
-            placeholderHandler.updateSlotMessage(commandData.getSlot(), coloredMessage);
-            plugin.saveSlotsData();
-
-            // Sauvegarde "Dernier message" pour le GUI Admin
-            plugin.getPlayerDataManager().setLastMessage(playerName, coloredMessage);
-
-            player.sendMessage(plugin.getColoredMessage("messages.slotMessageSet", "§aVotre message a été défini avec succès."));
-        });
+        String message = event.getMessage();
+        Bukkit.getScheduler().runTask(plugin, () -> plugin.annonces().enregistrer(player, message));
     }
 
     private static final Pattern DURATION = Pattern.compile("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?|(\\d+)");
