@@ -118,13 +118,13 @@ final class Annonces implements CommandExecutor, Listener {
         List<DialogBody> corps = new ArrayList<>();
         corps.add(bloc(plugin.getColoredStringList("dialogue.lignes")));
         String annonce = ChatColor.translateAlternateColorCodes('&', texte).trim();
-        List<String> apercu = new ArrayList<>();
+        List<String> lignesApercu = new ArrayList<>();
         for (String ligne : PlaceholderHandler.splitMessageIntoLines(annonce, plugin.getLongueurLigne())) {
             if (!ligne.isEmpty()) {
-                apercu.add("§7" + ligne);
+                lignesApercu.add("§7" + ligne);
             }
         }
-        corps.add(bloc(apercu.isEmpty() ? List.of(texte("dialogueVide")) : apercu));
+        corps.add(bloc(lignesApercu.isEmpty() ? List.of(texte("dialogueVide")) : lignesApercu));
         TextDialogInput.Builder champ = DialogInput.text("message", LEGACY.deserialize(texte("dialogueChamp")))
                 .width(LARGEUR).maxLength(max);
         if (!texte.isEmpty()) {
