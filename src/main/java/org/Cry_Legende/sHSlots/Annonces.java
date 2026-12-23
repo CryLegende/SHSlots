@@ -14,6 +14,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -115,19 +116,15 @@ final class Annonces implements CommandExecutor, Listener {
     private void ouvrir(Player joueur, int slot, String texte) {
         int max = plugin.getLongueurLigne() * 3;
         List<DialogBody> corps = new ArrayList<>();
-        for (String ligne : plugin.getColoredStringList("dialogue.lignes")) {
-            corps.add(DialogBody.plainMessage(LEGACY.deserialize(ligne), LARGEUR));
-        }
+        corps.add(bloc(plugin.getColoredStringList("dialogue.lignes")));
         String annonce = ChatColor.translateAlternateColorCodes('&', texte).trim();
-        if (annonce.isEmpty()) {
-            corps.add(DialogBody.plainMessage(LEGACY.deserialize(texte("dialogueVide")), LARGEUR));
-        } else {
-            for (String ligne : PlaceholderHandler.splitMessageIntoLines(annonce, plugin.getLongueurLigne())) {
-                if (!ligne.isEmpty()) {
-                    corps.add(DialogBody.plainMessage(LEGACY.deserialize("§7" + ligne), LARGEUR));
-                }
+        List<String> apercu = new ArrayList<>();
+        for (String ligne : PlaceholderHandler.splitMessageIntoLines(annonce, plugin.getLongueurLigne())) {
+            if (!ligne.isEmpty()) {
+                apercu.add("§7" + ligne);
             }
         }
+        corps.add(bloc(apercu.isEmpty() ? List.of(texte("dialogueVide")) : apercu));
         TextDialogInput.Builder champ = DialogInput.text("message", LEGACY.deserialize(texte("dialogueChamp")))
                 .width(LARGEUR).maxLength(max);
         if (!texte.isEmpty()) {
@@ -141,6 +138,15 @@ final class Annonces implements CommandExecutor, Listener {
         ActionButton plusTard = bouton("dialoguePlusTard", slot, "plustard");
         aveuglement.show(joueur, Dialog.create(f -> f.empty().base(base)
                 .type(DialogType.multiAction(List.of(enregistrer, apercu), plusTard, 2))));
+    }
+
+    /** Des lignes l'une sous l'autre, sans le vide que le jeu met entre deux paragraphes. */
+    private static DialogBody bloc(List<String> lignes) {
+        List<Component> composants = new ArrayList<>(lignes.size());
+        for (String ligne : lignes) {
+            composants.add(LEGACY.deserialize(ligne));
+        }
+        return DialogBody.plainMessage(Component.join(JoinConfiguration.newlines(), composants), LARGEUR);
     }
 
     private ActionButton bouton(String cle, int slot, String action) {
