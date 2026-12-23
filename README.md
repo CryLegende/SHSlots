@@ -23,13 +23,14 @@ Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la s
 ## Dépendances
 
 - Obligatoires : `PlaceholderAPI`
-- Optionnelles : `SHLogs`, `SHSkins` (têtes des menus d'administration avec le skin du joueur ; sans lui, têtes sans texture : Steve ou Alex)
+- Optionnelles : `Vault` (prix en argent de `/shslots rent`), `SHLogs`, `SHSkins` (têtes des menus d'administration avec le skin du joueur ; sans lui, têtes sans texture : Steve ou Alex)
 
 ## Commandes
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
 | `/shslots set <slot> <joueur> <temps>` | — | Attribue un slot à un joueur pour une durée (exemple : `1h30m`). | `shslots.admin.set` |
+| `/shslots rent <slot> <joueur> <temps>` | — | Le joueur réserve un slot libre et le paie (section `rental` de `config.yml`). | `shslots.admin.rent` |
 | `/shslots remove <joueur>` | — | Retire le slot d'un joueur. | `shslots.admin.remove` |
 | `/shslots blacklist <add\|remove> <joueur>` | — | Ajoute un joueur à la blacklist des slots, ou l'en retire. | `shslots.admin.blacklist` |
 | `/shslots blacklist list` | — | Liste les joueurs blacklistés avec la date de leur sanction. | `shslots.admin.blacklist` |
@@ -39,12 +40,17 @@ Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la s
 
 Toutes les sous-commandes marchent depuis la console, sauf `menu`. Les boutons du menu d'administration testent aussi les permissions : libérer un slot demande `shslots.admin.remove`, la blacklist demande `shslots.admin.blacklist`.
 
+`/shslots rent` est la commande du menu de réservation : `[console] shslots rent 1 %player_name% 5h`. Elle vérifie la blacklist, que le slot est libre, que le joueur n'en a pas déjà un, puis qu'il a l'argent (par Vault) et l'objet demandés, et prend le tout avant de donner le slot. Un refus est expliqué au joueur (`rent…` de `messages.yml`) et rien n'est pris. Chaque réservation est écrite dans le fichier `reservations` de SHLogs.
+
+Un joueur dont le slot expire n'attend plus de message : il peut en réserver un autre tout de suite.
+
 ## Permissions
 
 | Permission | Description | Par défaut |
 |---|---|---|
 | `shslots.admin` | Toutes les sous-commandes de `/shslots`. | `op` |
 | `shslots.admin.set` | `/shslots set`, attribue un slot à un joueur. | `op` |
+| `shslots.admin.rent` | `/shslots rent`, fait payer à un joueur le slot qu'il réserve. | `op` |
 | `shslots.admin.remove` | `/shslots remove`, retire le slot d'un joueur. | `op` |
 | `shslots.admin.blacklist` | `/shslots blacklist`, gère et liste la blacklist des slots. | `op` |
 | `shslots.admin.menu` | `/shslots menu`, ouvre le menu d'administration. | `op` |
@@ -73,7 +79,7 @@ plugins/SHSlots/
 └── <a href="src/main/resources/messages.yml">messages.yml</a>
 </pre>
 
-`config.yml` règle le nombre de slots, l'annonce (intervalle, son, commande du clic) ; `messages.yml` contient tous les textes (commande, menus d'administration, texte et survol de l'annonce).
+`config.yml` règle le nombre de slots, leur prix (`rental`), l'annonce (intervalle, son, commande du clic) ; `messages.yml` contient tous les textes (commande, menus d'administration, texte et survol de l'annonce).
 
 Chaque message saisi par un joueur pour son slot est écrit dans le fichier `messages` du dossier `SHSlots` de SHLogs (`plugins/SHLogs/`). Sans SHLogs, les lignes passent dans la console. Le dernier message de chaque joueur, affiché dans le menu d'administration, reste dans `users.yml`.
 

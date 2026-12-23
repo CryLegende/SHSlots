@@ -9,11 +9,12 @@ depend: [PlaceholderAPI]
 softdepend:
   - SHLogs
   - SHSkins
+  - Vault
 
 commands:
   shslots:
     description: Gestion des slots sponsor.
-    usage: "/shslots <set|remove|blacklist|menu|list|reload>"
+    usage: "/shslots <set|rent|remove|blacklist|menu|list|reload>"
 
 permissions:
   shslots.admin:
@@ -21,6 +22,7 @@ permissions:
     default: op
     children:
       shslots.admin.set: true
+      shslots.admin.rent: true
       shslots.admin.remove: true
       shslots.admin.blacklist: true
       shslots.admin.menu: true
@@ -28,6 +30,9 @@ permissions:
       shslots.admin.reload: true
   shslots.admin.set:
     description: /shslots set, attribue un slot à un joueur.
+    default: op
+  shslots.admin.rent:
+    description: /shslots rent, fait payer à un joueur le slot qu'il réserve.
     default: op
   shslots.admin.remove:
     description: /shslots remove, retire le slot d'un joueur.

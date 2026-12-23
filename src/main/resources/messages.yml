@@ -12,6 +12,15 @@ messages:
   slotMessageSet: §7§l« §a§lSH §8§l» §fVotre message a été défini.
   invalidSlotNumber: '&7&l« &c&lSH &8&l» &7Le numéro de slot doit être entre &c1 &7et
     &c3&7.'
+  # /shslots rent : refus expliqués au joueur, rien n'est pris. {money} : 50 000. {amount} et {item} : quantité et nom de
+  # l'objet, dans la langue du joueur.
+  rentUsage: '&7&l« &c&lSH &8&l» &cUsage: /shslots rent <slot> <pseudo> <temps>'
+  rentOccupied: '&7&l« &c&lSH &8&l» &7Ce slot vient d''être &créservé &7par un autre joueur.'
+  rentAlreadyOwns: '&7&l« &c&lSH &8&l» &7Vous avez &cdéjà un slot&7.'
+  rentBlacklisted: '&7&l« &c&lSH &8&l» &7Vous ne pouvez pas réserver de &cslot sponsor&7.'
+  rentNoMoney: '&7&l« &c&lSH &8&l» &7Il faut &c{money} SHCoins &7pour réserver ce slot.'
+  rentNoItem: '&7&l« &c&lSH &8&l» &7Il faut &c{amount} {item} &7pour réserver ce slot.'
+  rentUnavailable: '&7&l« &c&lSH &8&l» &7Réservation &cindisponible &7pour le moment.'
   invalidSlotNumberFormat: '&7&l« &c&lSH &8&l» &cNuméro de slot invalide.'
   invalidDuration: '&7&l« &c&lSH &8&l» &cDurée invalide, exemple : &71h30m&c.'
   slotNoLongerOccupied: '&7&l« &c&lSH &8&l» &cCe slot n''est plus occupé.'

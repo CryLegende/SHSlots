@@ -6,8 +6,11 @@
 # (placeholders PlaceholderAPI) et est annoncé dans le chat avec un lien vers l'île du sponsor.
 #
 # Commandes (racine /shslots) :
-#   /shslots set <slot> <joueur> <temps>      Attribue un slot à un joueur pour une durée (exemple : 1h30m). Appelée en
-#                                             console par le menu /slots.
+#   /shslots set <slot> <joueur> <temps>      Attribue un slot à un joueur pour une durée (exemple : 1h30m), sans
+#                                             paiement.
+#   /shslots rent <slot> <joueur> <temps>     Le joueur réserve un slot libre et le paie (section rental). Tout est
+#                                             vérifié avant de prendre le prix ; un refus lui est expliqué et rien n'est
+#                                             pris. Appelée en console par le menu /slots.
 #   /shslots remove <joueur>                  Retire le slot d'un joueur.
 #   /shslots blacklist add|remove <joueur>    Ajoute un joueur à la blacklist des slots, ou l'en retire.
 #   /shslots blacklist list                   Liste les joueurs blacklistés avec la date de leur sanction.
@@ -20,6 +23,7 @@
 # Permissions (op par défaut ; chaque sous-commande a la sienne, shslots.admin les donne toutes) :
 #   shslots.admin             Toutes les sous-commandes de /shslots.
 #   shslots.admin.set         set.
+#   shslots.admin.rent        rent.
 #   shslots.admin.remove      remove.
 #   shslots.admin.blacklist   blacklist add, remove et list.
 #   shslots.admin.menu        menu.
@@ -35,7 +39,15 @@
 # Nombre de slots disponibles (numérotés de 1 à max_slots).
 max_slots: 3
 
-# Secondes laissées au joueur pour écrire dans le chat le message de son slot, après /shslots set.
+# Prix d'un slot réservé avec /shslots rent.
+rental:
+  # Argent pris au joueur, par Vault. 0 = aucun.
+  money: 50000
+  # Objet du jeu pris en plus, et combien. Un objet renommé ou enchanté ne compte pas. Quantité 0 = aucun.
+  item: ECHO_SHARD
+  amount: 1
+
+# Secondes laissées au joueur pour écrire dans le chat le message de son slot, après /shslots set ou rent.
 delai_saisie: 120
 
 # Caractères au plus par ligne du message d'un slot (placeholders message1 à message3, trois lignes).

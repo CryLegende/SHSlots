@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHSlots;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -29,7 +31,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     }
 
     /** Sous-commandes d'administration, dans l'ordre de la ligne d'usage ; le nœud est shslots.admin.<nom>. */
-    private static final List<String> SUBS = List.of("set", "remove", "blacklist", "menu", "list", "reload");
+    private static final List<String> SUBS = List.of("set", "rent", "remove", "blacklist", "menu", "list", "reload");
 
     private boolean can(CommandSender sender, String sub) {
         return sender.hasPermission("shslots.admin." + sub);
@@ -65,6 +67,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         switch (subCommand) {
             case "set":
                 handleSet(sender, args);
+                break;
+            case "rent":
+                handleRent(sender, args);
                 break;
             case "remove":
                 handleRemove(sender, args);
@@ -112,7 +117,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
     /** Slots occupés : numéro, joueur, temps restant et message. */
     private void handleList(CommandSender sender) {
-        placeholderHandler.purgeExpired();
+        purgeExpired(placeholderHandler, awaitingResponse);
         List<Integer> slots = new ArrayList<>(placeholderHandler.getSlotDataMap().keySet());
         java.util.Collections.sort(slots);
         if (slots.isEmpty()) {
@@ -190,31 +195,123 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        placeholderHandler.purgeExpired();
+        purgeExpired(placeholderHandler, awaitingResponse);
         if (placeholderHandler.isSlotOccupied(slot) && !placeholderHandler.isSlotOccupiedByPlayer(slot, targetPlayerName)) {
             sender.sendMessage(plugin.getColoredMessage("messages.slotOccupied", "§cCe slot est déjà occupé."));
             return;
         }
 
-        if ((placeholderHandler.hasSlot(targetPlayerName) || awaitingResponse.containsKey(targetPlayerName)) && !placeholderHandler.isSlotOccupiedByPlayer(slot, targetPlayerName)) {
+        if (placeholderHandler.hasSlot(targetPlayerName) && !placeholderHandler.isSlotOccupiedByPlayer(slot, targetPlayerName)) {
             sender.sendMessage(plugin.getColoredMessage("messages.alreadyOwnsSlot", "§cCe joueur possède déjà un slot."));
             return;
         }
 
-        long durationInMilliseconds = ChatListener.parseDuration(args[3]);
-        placeholderHandler.setSlotData(slot, targetPlayerName, "", durationInMilliseconds);
+        giveSlot(targetPlayer, slot, args[3]);
+    }
+
+    /** Retire les slots expirés, et l'attente de message de ceux qui n'ont plus le leur. */
+    static void purgeExpired(PlaceholderHandler slots, Map<String, CommandData> awaitingResponse) {
+        slots.purgeExpired();
+        awaitingResponse.forEach((name, waiting) -> {
+            if (!slots.isSlotOccupiedByPlayer(waiting.getSlot(), name) && awaitingResponse.remove(name, waiting)) {
+                waiting.cancelCountdown();
+            }
+        });
+    }
+
+    /**
+     * rent <slot> <joueur> <temps> : le joueur réserve un slot libre et le paie (section rental de config.yml). Tout est
+     * vérifié avant de prendre quoi que ce soit ; un refus est expliqué au joueur.
+     */
+    private void handleRent(CommandSender sender, String[] args) {
+        if (args.length != 4) {
+            sender.sendMessage(text("messages.rentUsage"));
+            return;
+        }
+        int slot;
+        try {
+            slot = Integer.parseInt(args[1]);
+        } catch (NumberFormatException e) {
+            sender.sendMessage(text("messages.invalidSlotNumberFormat"));
+            return;
+        }
+        if (slot < 1 || slot > plugin.getMaxSlots()) {
+            sender.sendMessage(text("messages.invalidSlotNumber"));
+            return;
+        }
+        if (ChatListener.parseDuration(args[3]) <= 0) {
+            sender.sendMessage(text("messages.invalidDuration"));
+            return;
+        }
+        // Pseudo exact : un début de pseudo ferait payer un autre joueur
+        Player player = Bukkit.getPlayerExact(args[2]);
+        if (player == null) {
+            sender.sendMessage(text("messages.playerNotFound"));
+            return;
+        }
+
+        purgeExpired(placeholderHandler, awaitingResponse);
+        if (plugin.isBlacklisted(player.getName())) {
+            refuseRent(player, "messages.rentBlacklisted");
+        } else if (placeholderHandler.hasSlot(player.getName())) {
+            refuseRent(player, "messages.rentAlreadyOwns");
+        } else if (placeholderHandler.isSlotOccupied(slot)) {
+            refuseRent(player, "messages.rentOccupied");
+        } else {
+            Rental price = Rental.read(plugin.getConfig(), plugin.getLogger());
+            Rental.Refusal refusal = price.pay(player);
+            if (refusal == Rental.Refusal.MONEY) {
+                refuseRent(player, "messages.rentNoMoney", price);
+            } else if (refusal == Rental.Refusal.ITEM) {
+                refuseRent(player, "messages.rentNoItem", price);
+            } else if (refusal == Rental.Refusal.NO_ECONOMY) {
+                plugin.getLogger().warning("Réservation impossible : aucune économie Vault.");
+                refuseRent(player, "messages.rentUnavailable");
+            } else {
+                plugin.sonMenu("validation", player);
+                giveSlot(player, slot, args[3]);
+                ActionLog.write(plugin, "reservations", player.getName() + " -> réserve le slot " + slot + " pour " + args[3]
+                    + " (" + number(price.money()) + " SHCoins" + (price.item() == null ? "" : ", " + price.amount() + " x " + price.item().getKey().getKey()) + ")");
+            }
+        }
+    }
+
+    private void refuseRent(Player player, String path) {
+        player.sendMessage(text(path));
+        plugin.sonMenu("refus", player);
+    }
+
+    /** Refus pour un prix pas payé : {money}, {amount} et {item}, le nom de l'objet dans la langue du joueur. */
+    private void refuseRent(Player player, String path, Rental price) {
+        Component message = LegacyComponentSerializer.legacySection().deserialize(text(path)
+            .replace("{money}", number(price.money())).replace("{amount}", String.valueOf(price.amount())));
+        if (price.item() != null) {
+            message = message.replaceText(b -> b.matchLiteral("{item}").replacement(Component.translatable(price.item())));
+        }
+        player.sendMessage(message);
+        plugin.sonMenu("refus", player);
+    }
+
+    /** « 50 000 ». */
+    private static String number(double value) {
+        return String.format(java.util.Locale.ROOT, "%,.0f", value).replace(',', ' ');
+    }
+
+    /** Donne le slot au joueur et attend dans le chat le message qu'il y affichera. */
+    private void giveSlot(Player targetPlayer, int slot, String duration) {
+        String targetPlayerName = targetPlayer.getName();
+        placeholderHandler.setSlotData(slot, targetPlayerName, "", ChatListener.parseDuration(duration));
         plugin.saveSlotsData();
 
-        CommandData commandData = new CommandData(slot, targetPlayerName, args[3]);
+        CommandData commandData = new CommandData(slot, targetPlayerName, duration);
         CommandData previous = awaitingResponse.put(targetPlayerName, commandData);
         // L'ancien délai retirerait sinon la nouvelle attente avant ses 2 minutes
         if (previous != null) previous.cancelCountdown();
 
-        String waitingName = targetPlayerName;
         BukkitRunnable countdownTask = new BukkitRunnable() {
             @Override
             public void run() {
-                awaitingResponse.remove(waitingName, commandData);
+                awaitingResponse.remove(targetPlayerName, commandData);
             }
         };
         countdownTask.runTaskLater(this.plugin, plugin.getDelaiSaisieTicks());
@@ -230,7 +327,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
 
         String targetPlayerName = args[1];
-        placeholderHandler.purgeExpired();
+        purgeExpired(placeholderHandler, awaitingResponse);
         int slot = placeholderHandler.getSlotByPlayerName(targetPlayerName);
 
         if (slot == -1) {
@@ -302,8 +399,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         if (!allowed.contains(sub)) {
             return completions;
         }
-        // /shslots set <slot> <player>
-        if (args.length == 3 && sub.equals("set")) {
+        // /shslots set|rent <slot> <player>
+        if (args.length == 3 && (sub.equals("set") || sub.equals("rent"))) {
             StringUtil.copyPartialMatches(args[2], plugin.onlinePlayerNames(), completions);
         }
         // /shslots remove <player>
