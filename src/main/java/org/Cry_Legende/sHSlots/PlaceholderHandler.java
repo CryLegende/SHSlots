@@ -95,6 +95,11 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         slotDataMap.put(slot, data);
     }
 
+    /** L'annonce de ce joueur sur ce slot, vide s'il ne l'a pas : le même slot redonné la garde. */
+    String messageOf(int slot, String playerName) {
+        return isSlotOccupiedByPlayer(slot, playerName) ? slotDataMap.get(slot).getRawMessage() : "";
+    }
+
     public void removeSlotData(int slot) {
         slotDataMap.remove(slot);
     }

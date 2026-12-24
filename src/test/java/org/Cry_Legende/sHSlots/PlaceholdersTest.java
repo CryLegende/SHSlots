@@ -84,6 +84,17 @@ class PlaceholdersTest {
     }
 
     @Test
+    void sameSlotGivenAgainKeepsItsMessage() {
+        PlaceholderHandler handler = new PlaceholderHandler(null);
+        handler.getSlotDataMap().put(1, slot("Cry", 60_000));
+        handler.getSlotDataMap().put(2, slot("Vieux", 0));
+        assertEquals("un deux trois", handler.messageOf(1, "cry"));
+        assertEquals("", handler.messageOf(1, "Autre"));
+        assertEquals("", handler.messageOf(2, "Vieux"));
+        assertEquals("", handler.messageOf(3, "Cry"));
+    }
+
+    @Test
     void formatTimeKeepsTheOldPattern() {
         PlaceholderHandler handler = new PlaceholderHandler(null);
         Random random = new Random(3);

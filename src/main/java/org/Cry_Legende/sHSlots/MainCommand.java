@@ -299,7 +299,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     /** Donne le slot au joueur et lui demande l'annonce qu'il y affichera. */
     private void giveSlot(Player targetPlayer, int slot, String duration) {
         String targetPlayerName = targetPlayer.getName();
-        placeholderHandler.setSlotData(slot, targetPlayerName, "", ChatListener.parseDuration(duration));
+        // Le menu de réservation redonne son slot à un joueur qui veut changer son annonce : elle reste tant qu'il n'en écrit pas une autre
+        placeholderHandler.setSlotData(slot, targetPlayerName, placeholderHandler.messageOf(slot, targetPlayerName),
+            ChatListener.parseDuration(duration));
         plugin.saveSlotsData();
         CommandData previous = awaitingResponse.remove(targetPlayerName);
         if (previous != null) previous.cancelCountdown();
