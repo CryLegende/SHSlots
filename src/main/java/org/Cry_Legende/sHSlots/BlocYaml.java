@@ -62,7 +62,11 @@ final class BlocYaml {
     private static YamlConfiguration lire(String texte) throws InvalidConfigurationException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.options().parseComments(false);
-        yaml.loadFromString(texte);
+        try {
+            yaml.loadFromString(texte);
+        } catch (InvalidConfigurationException e) {
+            throw new InvalidConfigurationException("le fichier est mal écrit, /shslots reload dit à quelle ligne", e);
+        }
         return yaml;
     }
 }

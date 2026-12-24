@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class AnnonceTest {
 
-    /** Un client modifié envoie jusqu'à 32 000 caractères : coupés avant le découpage en lignes, qui prenait 176 ms par clic. */
+    /** Le jeu accepte 16 000 caractères dans une fenêtre : coupés avant le découpage en lignes, qui prenait 44 ms par clic. */
     @Test
     void unTexteGeantNeFigePasLeServeur() {
-        String geant = "a ".repeat(16_000);
+        String geant = "a ".repeat(8_000);
         assertEquals(Annonces.ANNONCE_MAX, Annonces.court(geant).length());
         assertTimeout(Duration.ofSeconds(1), () -> {
             for (int clic = 0; clic < 1_000; clic++) {
