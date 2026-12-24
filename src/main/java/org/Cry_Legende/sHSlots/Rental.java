@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHSlots;
 
 import net.milkbowl.vault.economy.Economy;
+import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;

@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHSlots;
 
+import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -66,6 +68,7 @@ public class SHSlots extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        Socle.demarrer(this);
         // Chargement de la config : options nouvelles du jar ajoutées au fichier du serveur
         try {
             FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
