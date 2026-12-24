@@ -11,13 +11,13 @@ import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.Variables;
 import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -309,8 +309,8 @@ final class Annonces implements CommandExecutor, Listener {
         if (placeholder.isEmpty() || proprietaire == null) {
             return false;
         }
-        String mien = PlaceholderAPI.setPlaceholders(joueur, placeholder);
-        String sien = PlaceholderAPI.setPlaceholders(proprietaire, placeholder);
+        String mien = Variables.remplacer(joueur, placeholder);
+        String sien = Variables.remplacer(proprietaire, placeholder);
         return !mien.isEmpty() && !mien.contains("%") && !mien.equalsIgnoreCase("none") && !mien.equalsIgnoreCase("N/A")
                 && mien.equals(sien);
     }
