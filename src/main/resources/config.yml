@@ -35,7 +35,7 @@
 # Les têtes des menus d'administration prennent le skin des joueurs dans SHSkins quand il est installé. Sans lui, elles
 # n'ont que l'UUID et le pseudo (skin par défaut) ; le plugin ne fait aucune requête à Mojang.
 
-# Nombre de slots disponibles (numérotés de 1 à max_slots).
+# Nombre de slots disponibles (numérotés de 1 à max_slots). Le menu d'administration montre les 7 premiers.
 max_slots: 3
 
 # Prix d'un slot réservé avec /shslots rent.
