@@ -1,121 +1,38 @@
 package org.Cry_Legende.sHSlots;
 
-
-
 import org.Cry_Legende.socle.NomsJeu;
-import org.bukkit.Location;
-
 import org.bukkit.Sound;
-
 import org.bukkit.entity.Player;
 
+import java.util.logging.Logger;
 
+/**
+ * Son lu en config : « NOM [volume] [hauteur] », ancien nom (ENTITY_PLAYER_LEVELUP) ou clé
+ * (minecraft:entity.player.levelup). Vide ou « none » = muet.
+ */
+record Son(Sound son, float volume, float hauteur) {
 
-/** Son lu en config : « NOM [volume] [hauteur] », ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). Vide ou « none » = muet. */
-
-public record Son(Sound son, float volume, float hauteur) {
-
-
-
-    public static Son lire(String texte) {
-
-        return lire(texte, 1f, 1f);
-
-    }
-
-
-
-    /** Volume et hauteur donnés quand la config n'a que le nom du son. */
-
-    public static Son lire(String texte, float volumeDefaut, float hauteurDefaut) {
-
-        if (muet(texte)) {
-
+    /** Le son écrit dans cette option, ou null s'il est muet ou inconnu (la console le dit alors). */
+    static Son lire(String texte, Logger journal, String option) {
+        if (texte == null || texte.isBlank() || texte.strip().equalsIgnoreCase("none")) {
             return null;
-
         }
-
-        String[] parties = texte.trim().split("\s+");
-
-        Sound son = sound(parties[0]);
-
-        if (son == null) {
-
-            return null;
-
-        }
-
-        float volume = parties.length > 1 ? nombre(parties[1], volumeDefaut) : volumeDefaut;
-
-        float hauteur = parties.length > 2 ? nombre(parties[2], hauteurDefaut) : hauteurDefaut;
-
-        return new Son(son, volume, hauteur);
-
+        String[] parties = texte.strip().split("\\s+");
+        Sound son = NomsJeu.son(parties[0], journal, "config.yml, " + option);
+        return son == null ? null : new Son(son, nombre(parties, 1), nombre(parties, 2));
     }
 
-
-
-    /** Vide ou « none » : pas de son voulu. */
-
-    public static boolean muet(String texte) {
-
-        return texte == null || texte.isBlank() || texte.trim().equalsIgnoreCase("none");
-
-    }
-
-
-
-    private static float nombre(String texte, float defaut) {
-
+    /** Volume ou hauteur ; 1 quand la config n'a que le nom du son. */
+    private static float nombre(String[] parties, int place) {
         try {
-
-            return Float.parseFloat(texte);
-
+            return parties.length > place ? Float.parseFloat(parties[place]) : 1f;
         } catch (NumberFormatException e) {
-
-            return defaut;
-
+            return 1f;
         }
-
     }
-
-
-
-    /** Ancien nom ou clé de registre ; null si inconnu. */
-
-    public static Sound sound(String brut) {
-
-        if (brut == null || brut.isBlank()) {
-
-            return null;
-
-        }
-
-        // clé du jeu ou ancien nom en capitales ; l'appelant écrit lui-même l'avertissement
-
-        return NomsJeu.son(brut, null, null);
-
-    }
-
-
 
     /** Son entendu par ce joueur seul. */
-
-    public void jouer(Player joueur) {
-
+    void jouer(Player joueur) {
         joueur.playSound(joueur.getLocation(), son, volume, hauteur);
-
     }
-
-
-
-    /** Son du monde, entendu par ceux qui sont autour. */
-
-    public void jouer(Location lieu) {
-
-        lieu.getWorld().playSound(lieu, son, volume, hauteur);
-
-    }
-
 }
-

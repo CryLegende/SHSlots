@@ -1,90 +1,72 @@
 package org.Cry_Legende.sHSlots;
 
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.logging.Level;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
+/** users.yml : dernier message, date de sanction et bilan pas encore lu de chaque joueur. Fil principal. */
 public class PlayerDataManager {
 
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
     private final SHSlots plugin;
-    private final File file;
-    private FileConfiguration config;
+    private final Path file;
+    private final YamlConfiguration config = new YamlConfiguration();
 
     public PlayerDataManager(SHSlots plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "users.yml");
-        load();
-    }
-
-    private void load() {
-        config = YamlConfiguration.loadConfiguration(file);
-    }
-
-    /** users.yml est écrit à côté puis déplacé : un arrêt brutal ne laisse jamais un fichier tronqué. */
-    public void save() {
-        File temp = new File(file.getParentFile(), file.getName() + ".tmp");
-        try {
-            config.save(temp);
+        this.file = plugin.getDataFolder().toPath().resolve("users.yml");
+        if (Files.exists(file)) {
             try {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                config.load(file.toFile());
+            } catch (IOException | InvalidConfigurationException e) {
+                Ecrivain.mettreDeCote(file, e, plugin.getLogger());
             }
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Écriture de users.yml impossible : " + e.getMessage());
-            temp.delete();
         }
     }
 
+    private void set(String playerName, String key, Object value) {
+        config.set(playerName.toLowerCase(Locale.ROOT) + "." + key, value);
+        plugin.ecrivain().remplacer(file, config.saveToString());
+    }
+
+    private String get(String playerName, String key, String textIfNone) {
+        String value = config.getString(playerName.toLowerCase(Locale.ROOT) + "." + key);
+        return value != null ? value : plugin.texte(textIfNone);
+    }
+
     public void setLastMessage(String playerName, String message) {
-        config.set(playerName.toLowerCase() + ".last_message", message);
-        save();
+        set(playerName, "last_message", message);
     }
 
     public String getLastMessage(String playerName) {
-        return config.getString(playerName.toLowerCase() + ".last_message", aucunMessage());
+        return get(playerName, "last_message", "messages.noLastMessage");
     }
 
     public void setBlacklistDate(String playerName) {
-        String date = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date());
-        config.set(playerName.toLowerCase() + ".blacklist_date", date);
-        save();
+        set(playerName, "blacklist_date", LocalDateTime.now().format(DATE));
     }
 
     public String getBlacklistDate(String playerName) {
-        return config.getString(playerName.toLowerCase() + ".blacklist_date", dateInconnue());
+        return get(playerName, "blacklist_date", "messages.unknownDate");
     }
 
-    /** Texte du dernier message d'un joueur qui n'en a jamais écrit (messages.yml). */
-    private String aucunMessage() {
-        return plugin.messages().string("messages.noLastMessage", "Aucun message récent");
-    }
-
-    /** Texte de la date de sanction quand elle n'a pas été notée (messages.yml). */
-    private String dateInconnue() {
-        return plugin.messages().string("messages.unknownDate", "Date inconnue");
+    public void removeBlacklistDate(String playerName) {
+        set(playerName, "blacklist_date", null);
     }
 
     /** Visites du dernier slot terminé pendant l'absence du joueur, pas encore lues ; -1 quand il n'y a rien. */
     public int bilan(String playerName) {
-        return config.getInt(playerName.toLowerCase() + ".bilan", -1);
+        return config.getInt(playerName.toLowerCase(Locale.ROOT) + ".bilan", -1);
     }
 
     public void setBilan(String playerName, int visites) {
-        config.set(playerName.toLowerCase() + ".bilan", visites < 0 ? null : visites);
-        save();
-    }
-
-    public void removeBlacklistDate(String playerName) {
-        config.set(playerName.toLowerCase() + ".blacklist_date", null);
-        save();
+        set(playerName, "bilan", visites < 0 ? null : visites);
     }
 }

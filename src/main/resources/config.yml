@@ -17,8 +17,7 @@
 #   /shslots menu                             Ouvre le menu d'administration (ancien nom : admin).
 #   /shslots list                             Liste les slots occupés avec leur joueur, leur temps restant et leur message.
 #   /shslots reload                           Recharge config.yml et messages.yml ; si un fichier est illisible, l'ancienne
-#                                             configuration reste active. Ne touche ni aux slots, ni à users.yml, ni à la
-#                                             blacklist.
+#                                             configuration reste active. Ne touche ni aux slots, ni à users.yml.
 #
 # Permissions (op par défaut ; chaque sous-commande a la sienne, shslots.admin les donne toutes) :
 #   shslots.admin             Toutes les sous-commandes de /shslots.
@@ -85,5 +84,6 @@ sons:
   # Clic refusé, droit manquant
   refus: "ENTITY_VILLAGER_NO 0.6 1"
 
-# Joueurs interdits d'utiliser les slots. Modifié par /shslots blacklist et par le menu d'administration.
+# Joueurs interdits d'utiliser les slots, un pseudo par ligne. Tenu à jour par /shslots blacklist et par le menu
+# d'administration, qui ne changent que cette liste ; un pseudo ajouté ici à la main compte après /shslots reload.
 blacklist: []

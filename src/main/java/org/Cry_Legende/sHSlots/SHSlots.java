@@ -1,35 +1,39 @@
 package org.Cry_Legende.sHSlots;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.json.simple.JSONArray;
-import org.json.simple.JSONObject;
-import org.json.simple.parser.JSONParser;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -37,120 +41,282 @@ public class SHSlots extends JavaPlugin {
 
     /** Sections de config.yml qui sont des données du serveur : rien n'y est ajouté depuis le jar. */
     private static final String[] CONTENUS_CONFIG = {"blacklist"};
+    private static final String SLOTS_DATA_FILE = "slots_data.json";
+    private static final int SAVE_SECONDS = 60;
 
     // Textes de config.yml et messages.yml : codes § déjà posés par ChatColor, y compris les couleurs hexadécimales
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
+    private volatile FileConfiguration config;
+    private volatile Messages messages;
+    private Ecrivain ecrivain;
     private PlaceholderHandler placeholderHandler;
     private Annonces annonces;
-    private boolean slotsModified;
-    private int secondsSinceSave;
+    private AdminGuiManager adminGuiManager;
+    private PlayerDataManager playerDataManager;
     private Map<String, CommandData> awaitingResponse;
-    private int maxSlots;
-    private volatile long delaiSaisieTicks = 2400L;
-    private volatile int longueurLigne = 40;
-    private String slotsDataFile = "slots_data.json";
-    private int announcementInterval;
+
+    /** slots_data.json a été lu : la mémoire peut le remplacer. */
+    private boolean slotsLus;
+    private int secondsSinceSave;
+    private volatile int maxSlots;
+    private volatile long delaiSaisieTicks;
+    private volatile int longueurLigne;
+
     private List<String> announcementMessage;
     private String announcementHover;
     private String announcementClickCommand;
-    private volatile Son announcementSon;
-    private volatile Map<String, Son> sonsMenu = Map.of();
-    private volatile List<String> blacklistedPlayers;
+    private Son announcementSon;
+    private Map<String, Son> sonsMenu = Map.of();
     private BukkitTask announcementTask;
 
-    private volatile Messages messages;
-
-    // Managers
-    private LogHandler logHandler;
-    private AdminGuiManager adminGuiManager;
-    private PlayerDataManager playerDataManager;
+    // Liste concurrente : lue par PlaceholderAPI depuis d'autres fils, modifiée par les commandes et le menu
+    private volatile List<String> blacklistedPlayers = new CopyOnWriteArrayList<>();
+    /** config.yml n'a pas pu être lu ou écrit : la blacklist en mémoire et celle du fichier se réunissent au rechargement suivant. */
+    private volatile boolean blacklistPasEcrite;
 
     @Override
     public void onEnable() {
         Socle.demarrer(this);
-        // Chargement de la config : options nouvelles du jar ajoutées au fichier du serveur
+        boolean configLue = true;
         try {
-            FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
+            config = FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
         } catch (IOException | InvalidConfigurationException e) {
-            getLogger().warning("config.yml illisible : " + e.getMessage());
+            getLogger().severe(enClair(e) + " (valeurs du jar utilisées ; après correction : /shslots reload)");
+            config = YamlConfiguration.loadConfiguration(getTextResource("config.yml"));
+            configLue = false;
         }
-        reloadConfig();
-
-        // Crée messages.yml au premier démarrage, avec les textes des anciennes sections de config.yml
-        Messages.prepare(this);
         try {
             messages = Messages.load(this);
         } catch (IOException | InvalidConfigurationException e) {
-            getLogger().warning("messages.yml illisible, textes du jar utilisés : " + e.getMessage());
+            getLogger().severe(enClair(e) + " (textes du jar utilisés)");
             messages = Messages.defaults(this);
         }
 
         // Lue depuis le thread du chat (asynchrone) et depuis les commandes
         awaitingResponse = new ConcurrentHashMap<>();
 
-        // Initialisation des services (Ordre important)
+        this.ecrivain = new Ecrivain(getLogger());
         this.playerDataManager = new PlayerDataManager(this);
-        this.logHandler = new LogHandler(this);
         this.adminGuiManager = new AdminGuiManager(this);
-
-        this.maxSlots = getConfig().getInt("max_slots", 6);
-        lireDelais();
         this.placeholderHandler = new PlaceholderHandler(this);
-
-        // Listeners & Commandes
-        ChatListener chatListener = new ChatListener(this, awaitingResponse, placeholderHandler);
         this.annonces = new Annonces(this);
+        appliquerConfig();
+        blacklistPasEcrite = !configLue;
+
         getCommand("slotmessage").setExecutor(annonces);
         getCommand("slotvisite").setExecutor(annonces);
-        getServer().getPluginManager().registerEvents(annonces, this);
         MainCommand mainCommand = new MainCommand(this, awaitingResponse, placeholderHandler);
-
         getCommand("shslots").setExecutor(mainCommand);
         getCommand("shslots").setTabCompleter(mainCommand);
-
-        getServer().getPluginManager().registerEvents(chatListener, this);
+        getServer().getPluginManager().registerEvents(annonces, this);
+        getServer().getPluginManager().registerEvents(new ChatListener(this, awaitingResponse, placeholderHandler), this);
         getServer().getPluginManager().registerEvents(adminGuiManager, this);
 
-        // Hook PAPI
+        loadSlotsData();
         if (!placeholderHandler.register()) {
-            getLogger().warning("Erreur lors de l'enregistrement de PlaceholderHandler.");
+            getLogger().warning("Les placeholders %shslots_...% n'ont pas pu être enregistrés.");
         }
 
-        // Chargement des données
-        loadSlotsData();
-        loadBlacklist();
-
-        // Annonces
-        loadAnnouncement();
-        startAnnouncementTask();
-
-        // Fin des slots : le bilan des visites part au plus une seconde après ; les visites sont écrites chaque minute
+        // Fin des slots : le bilan des visites part au plus une seconde après
         placeholderHandler.onEnd(data -> {
             annonces.slotFini(data);
-            slotsModified = true;
+            saveSlotsData();
         });
+        // Tant qu'un slot est pris, son temps restant et ses visites sont écrits chaque minute : une coupure nette du serveur
+        // ne rend pas au sponsor les heures passées depuis la dernière modification
         getServer().getScheduler().runTaskTimer(this, () -> {
             placeholderHandler.purgeExpired();
-            if (slotsModified && ++secondsSinceSave >= 60) {
+            if (++secondsSinceSave >= SAVE_SECONDS && !placeholderHandler.getSlotDataMap().isEmpty()) {
                 saveSlotsData();
             }
         }, 20L, 20L);
+    }
+
+    @Override
+    public void onDisable() {
+        if (annonces != null) {
+            annonces.arreter();
+        }
+        if (placeholderHandler != null) {
+            placeholderHandler.unregister();
+        }
+        // Rien à écrire si onEnable a échoué avant la lecture : une liste vide effacerait les slots enregistrés
+        if (slotsLus) {
+            saveSlotsData();
+        }
+        if (ecrivain != null) {
+            ecrivain.fermer();
+        }
+    }
+
+    /** Réglages de config.yml, avec les valeurs du jar pour ce qui y manque. */
+    @Override
+    public FileConfiguration getConfig() {
+        return config;
+    }
+
+    /**
+     * Relit config.yml et messages.yml. Les deux sont lus à part et ne remplacent l'état en cours que s'ils sont
+     * valides ; sinon l'ancienne configuration reste active. Les slots (slots_data.json) et les derniers messages
+     * (users.yml) ne sont pas touchés.
+     */
+    void reload() throws ReloadException {
+        // La blacklist est relue aussi : ce qui vient d'y être ajouté doit déjà être dans le fichier
+        ecrivain.attendre();
+        String file = "config.yml";
+        FileConfiguration loadedConfig;
+        Messages loadedMessages;
+        try {
+            loadedConfig = FichierConfig.charger(this, file, CONTENUS_CONFIG);
+            file = "messages.yml";
+            loadedMessages = Messages.load(this);
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new ReloadException(file, e);
+        }
+        config = loadedConfig;
+        messages = loadedMessages;
+        appliquerConfig();
+    }
+
+    /** Reprend tout ce qui est lu une fois dans les deux fichiers. */
+    private void appliquerConfig() {
+        maxSlots = config.getInt("max_slots");
+        delaiSaisieTicks = Math.max(1, config.getInt("delai_saisie")) * 20L;
+        longueurLigne = Math.max(1, config.getInt("longueur_ligne"));
+        Map<String, Son> sons = new HashMap<>();
+        for (String cle : List.of("navigation", "validation", "refus")) {
+            Son son = Son.lire(config.getString("sons." + cle), getLogger(), "sons." + cle);
+            if (son != null) {
+                sons.put(cle, son);
+            }
+        }
+        sonsMenu = sons;
+        loadBlacklist();
+        loadAnnouncement();
+        startAnnouncementTask();
+    }
+
+    /** Fichier de configuration illisible pendant un reload. */
+    static final class ReloadException extends Exception {
+
+        final String file;
+        final String detail;
+
+        ReloadException(String file, Exception cause) {
+            super(enClair(cause), cause);
+            this.file = file;
+            // La cause d'une erreur du socle dit la même chose sans le nom du fichier
+            Throwable sansNom = cause.getCause() instanceof InvalidConfigurationException ? cause.getCause() : cause;
+            this.detail = sansNom.getMessage() == null ? sansNom.toString() : sansNom.getMessage();
+        }
+    }
+
+    /** Le fichier et la cause d'une lecture ratée (le socle les nomme en français ; sinon l'erreur du disque). */
+    private static String enClair(Exception e) {
+        return e instanceof InvalidConfigurationException ? e.getMessage() : e.toString();
+    }
+
+    // --- GETTERS ---
+
+    Ecrivain ecrivain() {
+        return ecrivain;
     }
 
     Annonces annonces() {
         return annonces;
     }
 
-    /** Une visite de plus : écrite à la prochaine sauvegarde de la minute. */
-    void slotsModifies() {
-        slotsModified = true;
+    AdminGuiManager getAdminGuiManager() {
+        return adminGuiManager;
     }
+
+    PlayerDataManager getPlayerDataManager() {
+        return playerDataManager;
+    }
+
+    PlaceholderHandler getPlaceholderHandler() {
+        return placeholderHandler;
+    }
+
+    int getMaxSlots() {
+        return maxSlots;
+    }
+
+    /** Caractères au plus par ligne du message d'un slot. */
+    int getLongueurLigne() {
+        return longueurLigne;
+    }
+
+    /** Texte de messages.yml, couleurs posées. */
+    String texte(String chemin) {
+        return ChatColor.translateAlternateColorCodes('&', messages.string(chemin));
+    }
+
+    /** Liste de textes de messages.yml, couleurs posées. */
+    List<String> textes(String chemin) {
+        return messages.list(chemin).stream().map(ligne -> ChatColor.translateAlternateColorCodes('&', ligne)).toList();
+    }
+
+    /** Son des menus d'administration (navigation, validation, refus), entendu par le joueur seul. */
+    void sonMenu(String cle, Player joueur) {
+        Son son = sonsMenu.get(cle);
+        if (son != null) {
+            son.jouer(joueur);
+        }
+    }
+
+    /** Pseudos des joueurs connectés à ce serveur. */
+    List<String> onlinePlayerNames() {
+        return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+    }
+
+    // --- BLACKLIST ---
+
+    List<String> getBlacklistedPlayers() {
+        return blacklistedPlayers;
+    }
+
+    /** Ce pseudo est dans la blacklist (lisible depuis n'importe quel fil : PlaceholderAPI, chat). */
+    boolean isBlacklisted(String playerName) {
+        return blacklistedPlayers.contains(playerName.toLowerCase(Locale.ROOT));
+    }
+
+    private void loadBlacklist() {
+        Set<String> noms = new LinkedHashSet<>();
+        config.getStringList("blacklist").forEach(nom -> noms.add(nom.toLowerCase(Locale.ROOT)));
+        boolean enPlus = blacklistPasEcrite && noms.addAll(blacklistedPlayers);
+        blacklistedPlayers = new CopyOnWriteArrayList<>(noms);
+        blacklistPasEcrite = false;
+        if (enPlus) {
+            saveBlacklist();
+        }
+    }
+
+    /** Écrit la blacklist dans config.yml, à chaque changement. Le reste du fichier appartient au staff : il n'est pas réécrit. */
+    void saveBlacklist() {
+        List<String> noms = List.copyOf(blacklistedPlayers);
+        Path fichier = getDataFolder().toPath().resolve("config.yml");
+        ecrivain.faire(() -> {
+            try {
+                String texte = BlocYaml.avecListe(Files.readString(fichier, StandardCharsets.UTF_8), "blacklist", noms);
+                Files.writeString(fichier, texte, StandardCharsets.UTF_8, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+                blacklistPasEcrite = false;
+            } catch (IOException | InvalidConfigurationException e) {
+                blacklistPasEcrite = true;
+                getLogger().severe("Blacklist gardée en mémoire mais pas écrite dans config.yml (" + e.getMessage()
+                    + ") : corrigez le fichier puis lancez /shslots reload.");
+            }
+        });
+    }
+
+    // --- SLOTS ---
 
     /** Client trop ancien pour la fenêtre : le prochain message du chat devient l'annonce, pendant delai_saisie secondes. */
     void attendreDansLeChat(Player player, int slot) {
         String name = player.getName();
-        CommandData commandData = new CommandData(slot, name, "");
+        CommandData commandData = new CommandData(slot);
         CommandData previous = awaitingResponse.put(name, commandData);
         // L'ancien délai retirerait sinon la nouvelle attente avant sa fin
         if (previous != null) previous.cancelCountdown();
@@ -162,258 +328,75 @@ public class SHSlots extends JavaPlugin {
         };
         countdown.runTaskLater(this, delaiSaisieTicks);
         commandData.setCountdownTask(countdown);
-        player.sendMessage(getColoredMessage("messages.enterMessageForSlot", "&eEntrez le message de votre slot dans le chat.")
-            .replace("%slot%", String.valueOf(slot)));
+        player.sendMessage(texte("messages.enterMessageForSlot").replace("%slot%", String.valueOf(slot)));
     }
 
     /** L'annonce du slot de ce joueur, couleurs déjà posées : affichée, gardée et journalisée. */
     void enregistrerMessage(Player player, int slot, String message) {
-        logHandler.logMessage(player.getName(), slot, message);
+        ActionLog.write(this, "messages", "Joueur: " + player.getName() + ", Slot: " + slot + ", Message: " + message);
         placeholderHandler.updateSlotMessage(slot, message);
         saveSlotsData();
         playerDataManager.setLastMessage(player.getName(), message);
-        player.sendMessage(getColoredMessage("messages.slotMessageSet", "&aVotre message a été défini."));
-    }
-
-    @Override
-    public void onDisable() {
-        if (annonces != null) {
-            annonces.arreter();
-        }
-        if (placeholderHandler != null && blacklistedPlayers != null) {
-            // Rien à écrire si onEnable a échoué avant le chargement : on n'efface pas les données sauvegardées.
-            // La blacklist est écrite à chaque changement : config.yml n'est pas réécrit à l'arrêt (une modification
-            // faite à la main depuis le dernier rechargement serait sinon écrasée).
-            saveSlotsData();
-        }
-    }
-
-    /** Lit l'annonce : intervalle, son et commande dans config.yml, textes dans messages.yml. */
-    private void loadAnnouncement() {
-        announcementInterval = getConfig().getInt("announcement.interval", 10) * 60 * 20;
-        announcementMessage = getColoredStringList("announcement.message");
-        announcementHover = getColoredMessage("announcement.hover", "&7Cliquez pour plus d'informations.");
-        announcementClickCommand = getConfig().getString("announcement.click_command", "/slotvisite %sponsor%");
-        String soundName = getConfig().getString("announcement.sound", "BLOCK_NOTE_BLOCK_CHIME 0.6 1");
-        announcementSon = Son.lire(soundName);
-        if (announcementSon == null && !Son.muet(soundName)) {
-            getLogger().warning("Son invalide dans la configuration : " + soundName);
-        }
-        Map<String, Son> lus = new HashMap<>();
-        for (String[] defaut : new String[][]{
-            {"navigation", "ITEM_BOOK_PAGE_TURN 0.8 1"},
-            {"validation", "ENTITY_EXPERIENCE_ORB_PICKUP 0.35 1.2"},
-            {"refus", "ENTITY_VILLAGER_NO 0.6 1"}}) {
-            String texte = getConfig().getString("sons." + defaut[0], defaut[1]);
-            Son son = Son.lire(texte);
-            if (son != null) {
-                lus.put(defaut[0], son);
-            } else if (!Son.muet(texte)) {
-                getLogger().warning("Son invalide dans la configuration (sons." + defaut[0] + ") : " + texte);
-            }
-        }
-        sonsMenu = Map.copyOf(lus);
-    }
-
-    /** Son des menus d'administration (navigation, validation, refus), entendu par le joueur seul. */
-    void sonMenu(String cle, Player joueur) {
-        Son son = sonsMenu.get(cle);
-        if (son != null && joueur != null) {
-            son.jouer(joueur);
-        }
-    }
-
-    /**
-     * Relit config.yml et messages.yml. Les deux sont lus à part et ne remplacent l'état en cours que s'ils sont
-     * valides ; sinon l'ancienne configuration reste active. Les slots (slots_data.json), les derniers
-     * messages (users.yml) et la blacklist ne sont pas touchés.
-     */
-    void reload() throws ReloadException {
-        String file = "config.yml";
-        Messages loaded;
-        try {
-            FichierConfig.charger(this, file, CONTENUS_CONFIG);
-            file = "messages.yml";
-            loaded = Messages.load(this);
-        } catch (IOException | InvalidConfigurationException e) {
-            throw new ReloadException(file, e);
-        }
-        reloadConfig();
-        messages = loaded;
-        // La blacklist est une donnée tenue en mémoire : on la remet dans la configuration relue
-        getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
-        maxSlots = getConfig().getInt("max_slots", 6);
-        lireDelais();
-        loadAnnouncement();
-        startAnnouncementTask();
-    }
-
-    /** Délai de saisie du message et longueur des lignes du message, lus dans config.yml. */
-    private void lireDelais() {
-        delaiSaisieTicks = Math.max(1, getConfig().getInt("delai_saisie", 120)) * 20L;
-        longueurLigne = Math.max(1, getConfig().getInt("longueur_ligne", 40));
-    }
-
-    /** Ticks laissés au joueur pour écrire le message de son slot. */
-    long getDelaiSaisieTicks() {
-        return delaiSaisieTicks;
-    }
-
-    /** Caractères au plus par ligne du message d'un slot. */
-    int getLongueurLigne() {
-        return longueurLigne;
-    }
-
-    /** Fichier de configuration illisible pendant un reload. */
-    static final class ReloadException extends Exception {
-
-        final String file;
-        final String detail;
-
-        ReloadException(String file, Throwable cause) {
-            super(file + " : " + firstLine(cause), cause);
-            this.file = file;
-            this.detail = firstLine(cause);
-        }
-
-        private static String firstLine(Throwable cause) {
-            String message = cause.getMessage() == null ? cause.toString() : cause.getMessage();
-            return message.lines().findFirst().orElse("");
-        }
-    }
-
-    Messages messages() {
-        return messages;
-    }
-
-    // --- GETTERS ---
-    public AdminGuiManager getAdminGuiManager() {
-        return adminGuiManager;
-    }
-
-    public PlayerDataManager getPlayerDataManager() {
-        return playerDataManager;
-    }
-
-    public PlaceholderHandler getPlaceholderHandler() {
-        return placeholderHandler;
-    }
-
-    public int getMaxSlots() {
-        return maxSlots;
-    }
-
-    public List<String> getBlacklistedPlayers() {
-        return blacklistedPlayers;
-    }
-
-    /** Ce pseudo est dans la blacklist (lisible depuis n'importe quel fil : PlaceholderAPI, chat). */
-    public boolean isBlacklisted(String playerName) {
-        List<String> list = blacklistedPlayers;
-        return list != null && list.contains(playerName.toLowerCase(java.util.Locale.ROOT));
-    }
-
-    /** Exécute sur le fil principal (appelable de n'importe quel fil). */
-    void runMain(Runnable task) {
-        Bukkit.getScheduler().runTask(this, task);
-    }
-
-    /** Pseudos des joueurs connectés à ce serveur. */
-    List<String> onlinePlayerNames() {
-        List<String> names = new ArrayList<>();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            names.add(player.getName());
-        }
-        return names;
-    }
-
-    // --- DATA LOADING/SAVING ---
-
-    private void loadBlacklist() {
-        // liste concurrente : lue par PlaceholderAPI depuis d'autres fils, modifiée par les commandes et le menu
-        this.blacklistedPlayers = new CopyOnWriteArrayList<>(getConfig().getStringList("blacklist"));
-    }
-
-    /** Écrit la blacklist dans config.yml, à chaque changement. */
-    void saveBlacklist() {
-        getConfig().set("blacklist", new ArrayList<>(blacklistedPlayers));
-        saveConfig();
+        player.sendMessage(texte("messages.slotMessageSet"));
     }
 
     private void loadSlotsData() {
-        JSONParser parser = new JSONParser();
-        File file = new File(getDataFolder(), slotsDataFile);
-        try (FileReader reader = new FileReader(file)) {
-            JSONArray slotsArray = (JSONArray) parser.parse(reader);
-
-            for (Object o : slotsArray) {
-                JSONObject slotObject = (JSONObject) o;
-                int slot = ((Long) slotObject.get("slot")).intValue();
-                String playerName = (String) slotObject.get("playerName");
-                String message = (String) slotObject.get("message");
-                long time = (Long) slotObject.get("time");
-                placeholderHandler.setSlotData(slot, playerName, message, time);
-                JSONArray visitors = (JSONArray) slotObject.get("visitors");
-                if (visitors != null) {
-                    for (Object visitor : visitors) {
-                        placeholderHandler.getSlotDataMap().get(slot).visiter((String) visitor);
-                    }
-                }
-            }
-        } catch (FileNotFoundException e) {
-            // Fichier non trouvé, normal au premier lancement
-        } catch (Exception e) {
-            // Fichier vide ou illisible : copie avant qu'il soit réécrit à l'arrêt
-            if (file.length() > 0) {
-                getLogger().warning("Lecture de " + slotsDataFile + " impossible (" + e + "), copie dans " + slotsDataFile + ".corrompu");
-                try {
-                    Files.copy(file.toPath(), new File(getDataFolder(), slotsDataFile + ".corrompu").toPath(), StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException ex) {
-                    getLogger().warning("Copie de " + slotsDataFile + " impossible : " + ex.getMessage());
-                }
-            }
-        }
-    }
-
-    /** Sauvegarde les slots (appelée à chaque modification pour ne rien perdre en cas de crash). */
-    void saveSlotsData() {
-        slotsModified = false;
-        secondsSinceSave = 0;
-        JSONArray slotsArray = new JSONArray();
-        for (Map.Entry<Integer, PlaceholderHandler.SlotData> entry : placeholderHandler.getSlotDataMap().entrySet()) {
-            JSONObject slotObject = new JSONObject();
-            slotObject.put("slot", entry.getKey());
-            PlaceholderHandler.SlotData data = entry.getValue();
-            slotObject.put("playerName", data.getPlayerName());
-            slotObject.put("message", data.getRawMessage());
-            slotObject.put("time", data.getRemainingTime());
-            JSONArray visitors = new JSONArray();
-            visitors.addAll(data.visiteurs());
-            slotObject.put("visitors", visitors);
-            slotsArray.add(slotObject);
-        }
-
-        // Écriture dans un fichier temporaire puis remplacement : un arrêt brutal ne laisse pas un fichier tronqué
-        File target = new File(getDataFolder(), slotsDataFile);
-        File tmp = new File(getDataFolder(), slotsDataFile + ".tmp");
-        try (FileWriter file = new FileWriter(tmp, StandardCharsets.UTF_8)) {
-            file.write(slotsArray.toJSONString());
-        } catch (IOException e) {
-            getLogger().warning("Sauvegarde de " + slotsDataFile + " impossible : " + e.getMessage());
+        Path file = getDataFolder().toPath().resolve(SLOTS_DATA_FILE);
+        slotsLus = true;
+        if (!Files.exists(file)) {
             return;
         }
         try {
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            getLogger().warning("Remplacement de " + slotsDataFile + " impossible : " + e.getMessage());
+            for (JsonElement element : JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonArray()) {
+                JsonObject saved = element.getAsJsonObject();
+                int slot = saved.get("slot").getAsInt();
+                placeholderHandler.setSlotData(slot, saved.get("playerName").getAsString(), saved.get("message").getAsString(),
+                    saved.get("time").getAsLong());
+                if (saved.get("visitors") instanceof JsonArray visitors) {
+                    visitors.forEach(visitor -> placeholderHandler.getSlotDataMap().get(slot).visiter(visitor.getAsString()));
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            Ecrivain.mettreDeCote(file, e, getLogger());
         }
     }
 
-    // --- TASKS & UTILS ---
+    /** Sauvegarde les slots, à chaque modification et chaque minute tant qu'il y en a. */
+    void saveSlotsData() {
+        secondsSinceSave = 0;
+        JsonArray slots = new JsonArray();
+        placeholderHandler.getSlotDataMap().forEach((number, data) -> {
+            JsonObject slot = new JsonObject();
+            slot.addProperty("slot", number);
+            slot.addProperty("playerName", data.getPlayerName());
+            slot.addProperty("message", data.getRawMessage());
+            slot.addProperty("time", data.getRemainingTime());
+            JsonArray visitors = new JsonArray();
+            data.visiteurs().forEach(visitors::add);
+            slot.add("visitors", visitors);
+            slots.add(slot);
+        });
+        ecrivain.remplacer(getDataFolder().toPath().resolve(SLOTS_DATA_FILE), GSON.toJson(slots));
+    }
+
+    // --- ANNONCES ---
+
+    /** Lit l'annonce : son et commande dans config.yml, textes dans messages.yml. */
+    private void loadAnnouncement() {
+        announcementMessage = textes("announcement.message");
+        announcementHover = texte("announcement.hover");
+        announcementClickCommand = config.getString("announcement.click_command", "");
+        announcementSon = Son.lire(config.getString("announcement.sound"), getLogger(), "announcement.sound");
+    }
 
     private void startAnnouncementTask() {
         if (announcementTask != null) {
             announcementTask.cancel();
+            announcementTask = null;
+        }
+        long interval = config.getInt("announcement.interval") * 60L * 20L;
+        if (interval <= 0) {
+            return;
         }
         announcementTask = new BukkitRunnable() {
             private int currentSlotIndex = 0;
@@ -434,19 +417,24 @@ public class SHSlots extends JavaPlugin {
 
                 announce(data.getPlayerName(), String.join(" ", data.getMessageLines()));
             }
-        }.runTaskTimer(this, 0, announcementInterval);
+        }.runTaskTimer(this, interval, interval);
     }
 
     /** Annonce un slot dans le chat de tous les joueurs de ce serveur, avec son son. */
-    void announce(String sponsor, String message) {
-        List<String> formattedMessage = new ArrayList<>();
+    private void announce(String sponsor, String message) {
+        HoverEvent<Component> hover = HoverEvent.showText(LEGACY.deserialize(announcementHover.replace("%sponsor%", sponsor)));
+        ClickEvent click = ClickEvent.runCommand(announcementClickCommand.replace("%sponsor%", sponsor));
+        List<Component> lines = new ArrayList<>();
         for (String line : announcementMessage) {
-            formattedMessage.add(line.replace("%sponsor%", sponsor).replace("%message%", message));
+            lines.add(LEGACY.deserialize(line.replace("%sponsor%", sponsor).replace("%message%", message))
+                .hoverEvent(hover).clickEvent(click));
         }
-
-        String hoverText = announcementHover.replace("%sponsor%", sponsor);
-        sendAnnouncement(formattedMessage, hoverText, announcementClickCommand, sponsor);
-        playAnnouncementSound();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            lines.forEach(player::sendMessage);
+            if (announcementSon != null) {
+                announcementSon.jouer(player);
+            }
+        }
     }
 
     private List<Integer> getActiveSponsorSlots() {
@@ -457,37 +445,5 @@ public class SHSlots extends JavaPlugin {
             }
         }
         return activeSlots;
-    }
-
-    private void sendAnnouncement(List<String> messages, String hoverText, String clickCommand, String sponsor) {
-        Component hover = LEGACY.deserialize(hoverText);
-        ClickEvent click = ClickEvent.runCommand(clickCommand.replace("%sponsor%", sponsor));
-        for (String message : messages) {
-            Component component = LEGACY.deserialize(message).hoverEvent(HoverEvent.showText(hover)).clickEvent(click);
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                player.sendMessage(component);
-            }
-        }
-    }
-
-    private void playAnnouncementSound() {
-        if (announcementSon == null) return;
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            announcementSon.jouer(player);
-        }
-    }
-
-    public String getColoredMessage(String path, String defaultMessage) {
-        return ChatColor.translateAlternateColorCodes('&', messages.string(path, defaultMessage));
-    }
-
-    public List<String> getColoredStringList(String path) {
-        List<String> list = messages.list(path);
-        if (list == null) return new ArrayList<>();
-        List<String> coloredList = new ArrayList<>();
-        for (String item : list) {
-            coloredList.add(ChatColor.translateAlternateColorCodes('&', item));
-        }
-        return coloredList;
     }
 }
