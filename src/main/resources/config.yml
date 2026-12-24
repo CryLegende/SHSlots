@@ -5,7 +5,11 @@
 # Emplacements d'affichage temporaires (slots) attribués à des joueurs : chaque slot montre un pseudo et un message
 # (placeholders PlaceholderAPI) et est annoncé dans le chat avec un lien vers l'île du sponsor.
 #
-# Commandes (racine /shslots) :
+# Commandes des joueurs (sans permission) :
+#   /slotmessage [annonce]                    Écrit ou change l'annonce de son slot : sans texte, une fenêtre avec aperçu.
+#   /slotvisite <pseudo>                      Va sur l'île du sponsor en comptant la visite (clic sur l'annonce ou le menu).
+#
+# Commandes d'administration (racine /shslots) :
 #   /shslots set <slot> <joueur> <temps>      Attribue un slot à un joueur pour une durée (exemple : 1h30m), sans
 #                                             paiement.
 #   /shslots rent <slot> <joueur> <temps>     Le joueur réserve un slot libre et le paie (section rental). Tout est
@@ -68,7 +72,7 @@ clics:
 
 # Annonce des slots dans le chat.
 announcement:
-  # Minutes entre deux annonces.
+  # Minutes entre deux annonces, les slots occupés passent à tour de rôle. 0 : pas d'annonce.
   interval: 15
   # Commande lancée par le clic sur l'annonce. /slotvisite compte la visite puis emmène (section clics).
   click_command: /slotvisite %sponsor%

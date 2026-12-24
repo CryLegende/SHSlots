@@ -4,8 +4,11 @@ main: org.Cry_Legende.sHSlots.SHSlots
 api-version: '1.20'
 author: Cry_Legende
 description: Emplacements d'affichage temporaires (pseudo et message) attribués aux joueurs, avec placeholders et modération.
-depend: [PlaceholderAPI]
-# SHSkins est facultatif : sans lui, les têtes des menus n'ont pas de texture (skin par défaut).
+depend:
+  - PlaceholderAPI
+# SHLogs : journal des annonces et des réservations. SHSkins : skin des têtes du menu d'administration (skin par défaut sans
+# lui). Vault : prix en argent. ViaVersion : version du client, pour la fenêtre de l'annonce. LiteBans : un joueur muet n'écrit
+# pas d'annonce.
 softdepend:
   - SHLogs
   - SHSkins
@@ -55,5 +58,5 @@ permissions:
     description: /shslots list, liste les slots occupés.
     default: op
   shslots.admin.reload:
-    description: /shslots reload, recharge config.yml et messages.yml.
+    description: /shslots reload, recharge config.yml (blacklist comprise) et messages.yml.
     default: op

@@ -9,11 +9,11 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
-import org.bukkit.ChatColor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -54,11 +54,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         List<String> allowed = allowed(sender);
         if (allowed.isEmpty()) {
-            sender.sendMessage(plugin.getColoredMessage("messages.noPermission", "§cVous n'avez pas la permission d'utiliser cette commande."));
+            sender.sendMessage(plugin.texte("messages.noPermission"));
             return true;
         }
 
-        String subCommand = args.length == 0 ? "" : canonical(args[0].toLowerCase());
+        String subCommand = args.length == 0 ? "" : canonical(args[0].toLowerCase(Locale.ROOT));
         if (!allowed.contains(subCommand)) {
             sendUsage(sender, allowed);
             return true;
@@ -80,7 +80,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 if (sender instanceof Player) {
                     plugin.getAdminGuiManager().openMainAdminMenu((Player) sender);
                 } else {
-                    sender.sendMessage(plugin.getColoredMessage("messages.playerOnly", "§cSeul un joueur peut ouvrir le menu."));
+                    sender.sendMessage(plugin.texte("messages.playerOnly"));
                 }
                 break;
             case "list":
@@ -95,22 +95,16 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
     /** Une ligne d'usage qui ne liste que les sous-commandes permises à l'expéditeur. */
     private void sendUsage(CommandSender sender, List<String> allowed) {
-        sender.sendMessage(text("messages.usage").replace("{commands}", String.join("|", allowed)));
-    }
-
-    /** Texte coloré de messages.yml ; les clés absentes du fichier prennent le texte du jar. */
-    private String text(String path) {
-        String value = plugin.messages().string(path);
-        return ChatColor.translateAlternateColorCodes('&', value == null ? "" : value);
+        sender.sendMessage(plugin.texte("messages.usage").replace("{commands}", String.join("|", allowed)));
     }
 
     private void handleReload(CommandSender sender) {
         try {
             plugin.reload();
-            sender.sendMessage(text("messages.reloaded"));
+            sender.sendMessage(plugin.texte("messages.reloaded"));
         } catch (SHSlots.ReloadException e) {
             plugin.getLogger().warning(e.getMessage() + " (l'ancienne configuration reste active)");
-            sender.sendMessage(text("messages.reload-failed").replace("{file}", e.file).replace("{error}", e.detail));
+            sender.sendMessage(plugin.texte("messages.reload-failed").replace("{file}", e.file).replace("{error}", e.detail));
         }
     }
 
@@ -120,15 +114,15 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         List<Integer> slots = new ArrayList<>(placeholderHandler.getSlotDataMap().keySet());
         java.util.Collections.sort(slots);
         if (slots.isEmpty()) {
-            sender.sendMessage(text("messages.listEmpty"));
+            sender.sendMessage(plugin.texte("messages.listEmpty"));
             return;
         }
-        sender.sendMessage(text("messages.listHeader").replace("{count}", String.valueOf(slots.size())));
+        sender.sendMessage(plugin.texte("messages.listHeader").replace("{count}", String.valueOf(slots.size())));
         for (int slot : slots) {
             PlaceholderHandler.SlotData data = placeholderHandler.getSlotDataMap().get(slot);
             if (data == null) continue;
             String message = String.join(" ", data.getMessageLines()).trim();
-            sender.sendMessage(text("messages.listLine")
+            sender.sendMessage(plugin.texte("messages.listLine")
                 .replace("{slot}", String.valueOf(slot))
                 .replace("{player}", data.getPlayerName())
                 .replace("{time}", placeholderHandler.formatTime(data.getRemainingTime()))
@@ -140,13 +134,13 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     private void handleBlacklistList(CommandSender sender) {
         List<String> blacklist = new ArrayList<>(plugin.getBlacklistedPlayers());
         if (blacklist.isEmpty()) {
-            sender.sendMessage(text("messages.blacklistListEmpty"));
+            sender.sendMessage(plugin.texte("messages.blacklistListEmpty"));
             return;
         }
         java.util.Collections.sort(blacklist);
-        sender.sendMessage(text("messages.blacklistListHeader").replace("{count}", String.valueOf(blacklist.size())));
+        sender.sendMessage(plugin.texte("messages.blacklistListHeader").replace("{count}", String.valueOf(blacklist.size())));
         for (String name : blacklist) {
-            sender.sendMessage(text("messages.blacklistListLine")
+            sender.sendMessage(plugin.texte("messages.blacklistListLine")
                 .replace("{player}", name)
                 .replace("{date}", plugin.getPlayerDataManager().getBlacklistDate(name)));
         }
@@ -154,13 +148,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
     private void handleSet(CommandSender sender, String[] args) {
         if (args.length != 4) {
-            sender.sendMessage(plugin.getColoredMessage("messages.setUsage", "§cUsage: /shslots set <slot> <pseudo> <temps>"));
-            return;
-        }
-
-        String targetPlayerName = args[2];
-        if (plugin.getBlacklistedPlayers().contains(targetPlayerName.toLowerCase())) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerBlacklisted", "§cCe joueur est blacklisté."));
+            sender.sendMessage(plugin.texte("messages.setUsage"));
             return;
         }
 
@@ -168,40 +156,40 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         try {
             slot = Integer.parseInt(args[1]);
             if (slot < 1 || slot > plugin.getMaxSlots()) {
-                sender.sendMessage(plugin.getColoredMessage("messages.invalidSlotNumber", "§cLe numéro de slot doit être entre 1 et " + plugin.getMaxSlots() + "."));
+                sender.sendMessage(plugin.texte("messages.invalidSlotNumber").replace("{max}", String.valueOf(plugin.getMaxSlots())));
                 return;
             }
         } catch (NumberFormatException e) {
-            sender.sendMessage(plugin.getColoredMessage("messages.invalidSlotNumberFormat", "§cNuméro de slot invalide."));
+            sender.sendMessage(plugin.texte("messages.invalidSlotNumberFormat"));
             return;
         }
 
         // Durée absente, illisible ou nulle (« none » lu par un menu dont le slot vient d'expirer) : aucun slot n'est créé
         if (ChatListener.parseDuration(args[3]) <= 0) {
-            sender.sendMessage(plugin.getColoredMessage("messages.invalidDuration", "§cDurée invalide (exemple : 1h30m)."));
+            sender.sendMessage(plugin.texte("messages.invalidDuration"));
             return;
         }
 
-        Player targetPlayer = Bukkit.getPlayer(targetPlayerName);
+        Player targetPlayer = Bukkit.getPlayer(args[2]);
         if (targetPlayer == null) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerNotFound", "§cJoueur non trouvé."));
+            sender.sendMessage(plugin.texte("messages.playerNotFound"));
             return;
         }
         // getPlayer accepte un début de pseudo : on garde le vrai pseudo, sinon le chat ne correspond jamais
-        targetPlayerName = targetPlayer.getName();
-        if (plugin.getBlacklistedPlayers().contains(targetPlayerName.toLowerCase())) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerBlacklisted", "§cCe joueur est blacklisté."));
+        String targetPlayerName = targetPlayer.getName();
+        if (plugin.isBlacklisted(targetPlayerName)) {
+            sender.sendMessage(plugin.texte("messages.playerBlacklisted"));
             return;
         }
 
         purgeExpired(placeholderHandler, awaitingResponse);
         if (placeholderHandler.isSlotOccupied(slot) && !placeholderHandler.isSlotOccupiedByPlayer(slot, targetPlayerName)) {
-            sender.sendMessage(plugin.getColoredMessage("messages.slotOccupied", "§cCe slot est déjà occupé."));
+            sender.sendMessage(plugin.texte("messages.slotOccupied"));
             return;
         }
 
         if (placeholderHandler.hasSlot(targetPlayerName) && !placeholderHandler.isSlotOccupiedByPlayer(slot, targetPlayerName)) {
-            sender.sendMessage(plugin.getColoredMessage("messages.alreadyOwnsSlot", "§cCe joueur possède déjà un slot."));
+            sender.sendMessage(plugin.texte("messages.alreadyOwnsSlot"));
             return;
         }
 
@@ -224,28 +212,28 @@ public class MainCommand implements CommandExecutor, TabCompleter {
      */
     private void handleRent(CommandSender sender, String[] args) {
         if (args.length != 4) {
-            sender.sendMessage(text("messages.rentUsage"));
+            sender.sendMessage(plugin.texte("messages.rentUsage"));
             return;
         }
         int slot;
         try {
             slot = Integer.parseInt(args[1]);
         } catch (NumberFormatException e) {
-            sender.sendMessage(text("messages.invalidSlotNumberFormat"));
+            sender.sendMessage(plugin.texte("messages.invalidSlotNumberFormat"));
             return;
         }
         if (slot < 1 || slot > plugin.getMaxSlots()) {
-            sender.sendMessage(text("messages.invalidSlotNumber"));
+            sender.sendMessage(plugin.texte("messages.invalidSlotNumber").replace("{max}", String.valueOf(plugin.getMaxSlots())));
             return;
         }
         if (ChatListener.parseDuration(args[3]) <= 0) {
-            sender.sendMessage(text("messages.invalidDuration"));
+            sender.sendMessage(plugin.texte("messages.invalidDuration"));
             return;
         }
         // Pseudo exact : un début de pseudo ferait payer un autre joueur
         Player player = Bukkit.getPlayerExact(args[2]);
         if (player == null) {
-            sender.sendMessage(text("messages.playerNotFound"));
+            sender.sendMessage(plugin.texte("messages.playerNotFound"));
             return;
         }
 
@@ -276,13 +264,13 @@ public class MainCommand implements CommandExecutor, TabCompleter {
     }
 
     private void refuseRent(Player player, String path) {
-        player.sendMessage(text(path));
+        player.sendMessage(plugin.texte(path));
         plugin.sonMenu("refus", player);
     }
 
     /** Refus pour un prix pas payé : {money}, {amount} et {item}, le nom de l'objet dans la langue du joueur. */
     private void refuseRent(Player player, String path, Rental price) {
-        Component message = LegacyComponentSerializer.legacySection().deserialize(text(path)
+        Component message = LegacyComponentSerializer.legacySection().deserialize(plugin.texte(path)
             .replace("{money}", number(price.money())).replace("{amount}", String.valueOf(price.amount())));
         if (price.item() != null) {
             message = message.replaceText(b -> b.matchLiteral("{item}").replacement(Component.translatable(price.item())));
@@ -310,7 +298,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
     private void handleRemove(CommandSender sender, String[] args) {
         if (args.length != 2) {
-            sender.sendMessage(plugin.getColoredMessage("messages.removeUsage", "§cUsage: /shslots remove <pseudo>"));
+            sender.sendMessage(plugin.texte("messages.removeUsage"));
             return;
         }
 
@@ -319,7 +307,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         int slot = placeholderHandler.getSlotByPlayerName(targetPlayerName);
 
         if (slot == -1) {
-            sender.sendMessage(plugin.getColoredMessage("messages.playerNotInSlot", "§cCe joueur ne possède aucun slot."));
+            sender.sendMessage(plugin.texte("messages.playerNotInSlot"));
             return;
         }
 
@@ -329,7 +317,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         // Plus de message à attendre pour un slot retiré
         CommandData pending = data == null ? null : awaitingResponse.remove(data.getPlayerName());
         if (pending != null) pending.cancelCountdown();
-        sender.sendMessage(plugin.getColoredMessage("messages.playerRemoved", "§aLe joueur a été retiré du slot."));
+        sender.sendMessage(plugin.texte("messages.playerRemoved"));
     }
 
     private void handleBlacklist(CommandSender sender, String[] args) {
@@ -338,36 +326,37 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length != 3 || (!args[1].equalsIgnoreCase("add") && !args[1].equalsIgnoreCase("remove"))) {
-            sender.sendMessage(plugin.getColoredMessage("messages.blacklistUsage", "§cUsage: /shslots blacklist <add|remove> <pseudo>"));
+            sender.sendMessage(plugin.texte("messages.blacklistUsage"));
             return;
         }
 
-        String action = args[1].toLowerCase();
-        String playerName = args[2].toLowerCase();
+        String action = args[1].toLowerCase(Locale.ROOT);
+        String playerName = args[2].toLowerCase(Locale.ROOT);
         List<String> blacklist = plugin.getBlacklistedPlayers();
 
         if (action.equals("add")) {
             if (blacklist.contains(playerName)) {
-                sender.sendMessage(plugin.getColoredMessage("messages.blacklistAlreadyAdded", "§eCe joueur est déjà dans la blacklist."));
+                sender.sendMessage(plugin.texte("messages.blacklistAlreadyAdded"));
             } else {
                 blacklist.add(playerName);
+                plugin.saveBlacklist();
                 // Sauvegarde date blacklist
                 plugin.getPlayerDataManager().setBlacklistDate(playerName);
 
-                sender.sendMessage(plugin.getColoredMessage("messages.blacklistAdded", "§aJoueur ajouté à la blacklist."));
+                sender.sendMessage(plugin.texte("messages.blacklistAdded"));
             }
         } else if (action.equals("remove")) {
             if (!blacklist.contains(playerName)) {
-                sender.sendMessage(plugin.getColoredMessage("messages.blacklistNotPresent", "§eCe joueur n'est pas dans la blacklist."));
+                sender.sendMessage(plugin.texte("messages.blacklistNotPresent"));
             } else {
                 blacklist.remove(playerName);
+                plugin.saveBlacklist();
                 // Retrait date blacklist
                 plugin.getPlayerDataManager().removeBlacklistDate(playerName);
 
-                sender.sendMessage(plugin.getColoredMessage("messages.blacklistRemoved", "§aJoueur retiré de la blacklist."));
+                sender.sendMessage(plugin.texte("messages.blacklistRemoved"));
             }
         }
-        plugin.saveBlacklist();
     }
 
     @Override
@@ -383,7 +372,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             StringUtil.copyPartialMatches(args[0], allowed, completions);
             return completions;
         }
-        String sub = canonical(args[0].toLowerCase());
+        String sub = canonical(args[0].toLowerCase(Locale.ROOT));
         if (!allowed.contains(sub)) {
             return completions;
         }

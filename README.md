@@ -6,7 +6,7 @@
 
 *Emplacements d'affichage temporaires (pseudo et message) attribués aux joueurs, avec placeholders et modération.*
 
-<img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
+<img src="https://img.shields.io/badge/Paper-26.4-f2a900?style=for-the-badge" alt="Paper 26.4"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
 </div>
 
@@ -18,7 +18,7 @@ Emplacements d'affichage temporaires (pseudo et message) attribués aux joueurs,
 
 Utilisé sur : **Opale**.
 
-Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la section `blacklist` de `config.yml`.
+Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la liste `blacklist` de `config.yml`. La blacklist est la seule partie de `config.yml` que le plugin change, sans toucher au reste du fichier. Tant qu'un slot est pris, son temps restant est écrit chaque minute.
 
 ## Annonce et visites
 
@@ -27,20 +27,22 @@ Les données sont tenues par le serveur : `slots_data.json`, `users.yml` et la s
 ## Dépendances
 
 - Obligatoires : `PlaceholderAPI`
-- Optionnelles : `Vault` (prix en argent de `/shslots rent`), `SHLogs`, `SHSkins` (têtes des menus d'administration avec le skin du joueur ; sans lui, têtes sans texture : Steve ou Alex)
+- Optionnelles : `Vault` (prix en argent de `/shslots rent`), `LiteBans` (un joueur muet n'écrit pas d'annonce), `ViaVersion` (version du client, pour la fenêtre), `SHLogs`, `SHSkins` (têtes des menus d'administration avec le skin du joueur ; sans lui, têtes sans texture : Steve ou Alex)
 
 ## Commandes
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shslots set <slot> <joueur> <temps>` | — | Attribue un slot à un joueur pour une durée (exemple : `1h30m`). | `shslots.admin.set` |
+| `/slotmessage [annonce]` | — | Écrit ou change l'annonce de son slot. | — |
+| `/slotvisite <pseudo>` | — | Va sur l'île d'un sponsor en comptant la visite. | — |
+| `/shslots set <slot> <joueur> <temps>` | — | Attribue un slot à un joueur pour une durée (exemple : `1h30m`). S'il l'a déjà, son annonce reste. | `shslots.admin.set` |
 | `/shslots rent <slot> <joueur> <temps>` | — | Le joueur réserve un slot libre et le paie (section `rental` de `config.yml`). | `shslots.admin.rent` |
 | `/shslots remove <joueur>` | — | Retire le slot d'un joueur. | `shslots.admin.remove` |
 | `/shslots blacklist <add\|remove> <joueur>` | — | Ajoute un joueur à la blacklist des slots, ou l'en retire. | `shslots.admin.blacklist` |
 | `/shslots blacklist list` | — | Liste les joueurs blacklistés avec la date de leur sanction. | `shslots.admin.blacklist` |
 | `/shslots menu` | `/shslots admin` | Ouvre le menu d'administration (joueur seulement). | `shslots.admin.menu` |
 | `/shslots list` | — | Liste les slots occupés avec leur joueur, leur temps restant et leur message. | `shslots.admin.list` |
-| `/shslots reload` | — | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. Ne touche ni aux slots, ni à `users.yml`, ni à la blacklist. | `shslots.admin.reload` |
+| `/shslots reload` | — | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. Ne touche ni aux slots, ni à `users.yml`. | `shslots.admin.reload` |
 
 Toutes les sous-commandes marchent depuis la console, sauf `menu`. Les boutons du menu d'administration testent aussi les permissions : libérer un slot demande `shslots.admin.remove`, la blacklist demande `shslots.admin.blacklist`.
 

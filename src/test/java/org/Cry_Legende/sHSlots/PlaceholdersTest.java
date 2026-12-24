@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class PlaceholdersTest {
 
     private static PlaceholderHandler.SlotData slot(String player, long remaining) {
-        return new PlaceholderHandler.SlotData(player, new String[]{"un", "deux", "trois"}, System.currentTimeMillis(), remaining);
+        return new PlaceholderHandler.SlotData(player, new String[]{"un", "deux", "trois"}, "un deux trois", System.currentTimeMillis(), remaining);
     }
 
     @Test

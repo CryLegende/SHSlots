@@ -3,15 +3,15 @@
 
 # Commande /shslots et messages aux joueurs. Placeholders : {commands} sous-commandes permises à l'expéditeur, {file} et
 # {error} fichier illisible et erreur de lecture, {count} nombre de lignes, {slot} {player} {time} {message} un slot
-# occupé, {date} date de sanction.
+# occupé, {date} date de sanction, {max} numéro du dernier slot. Une commande écrite [/commande] se clique dans les messages
+# au joueur.
 messages:
-  noPermission: '&7&l« &f&lSH &8&l» &cCommande inconnue, essayer autre chose.'
+  noPermission: '&7&l« &f&lSH &8&l» &cCommande inconnue, essayez autre chose.'
   setUsage: '&7&l« &c&lSH &8&l» &cUsage: /shslots set <slot> <pseudo> <temps>'
   removeUsage: '&7&l« &c&lSH &8&l» &cUsage: /shslots remove <pseudo>'
   blacklistUsage: '&7&l« &c&lSH &8&l» &cUsage: /shslots blacklist <add|remove> <pseudo>'
-  slotMessageSet: §7§l« §a§lSH §8§l» §fVotre message a été défini.
-  invalidSlotNumber: '&7&l« &c&lSH &8&l» &7Le numéro de slot doit être entre &c1 &7et
-    &c3&7.'
+  slotMessageSet: '&7&l« &a&lSH &8&l» &fVotre message a été défini.'
+  invalidSlotNumber: '&7&l« &c&lSH &8&l» &7Le numéro de slot doit être entre &c1 &7et &c{max}&7.'
   # /shslots rent : refus expliqués au joueur, rien n'est pris. {money} : 50 000. {amount} et {item} : quantité et nom de
   # l'objet, dans la langue du joueur.
   rentUsage: '&7&l« &c&lSH &8&l» &cUsage: /shslots rent <slot> <pseudo> <temps>'
@@ -39,15 +39,13 @@ messages:
   slotEndedNone: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, personne n''a cliqué cette fois.'
   slotAgain: '&7&l« &e&lSH &8&l» &a&n[Réserver à nouveau]'
   slotNoLongerOccupied: '&7&l« &c&lSH &8&l» &cCe slot n''est plus occupé.'
-  enterMessageForSlot: '&7&l« &e&lSH &8&l» &fEntrez dans le chat le message pour ce
-    slot...'
+  enterMessageForSlot: '&7&l« &e&lSH &8&l» &fEntrez dans le chat le message pour ce slot...'
   playerNotFound: '&7&l« &c&lSH &8&l» &cJoueur non trouvé.'
   slotOccupied: '&7&l« &c&lSH &8&l» &cCe slot est déjà occupé.'
   alreadyOwnsSlot: '&7&l« &c&lSH &8&l» &cCe joueur a déjà un slot.'
   playerNotInSlot: '&7&l« &c&lSH &8&l» &cCe joueur n''occupe aucun slot.'
   playerRemoved: '&7&l« &a&lSH &8&l» &7Le joueur a bien été retiré du slot.'
-  playerBlacklisted: '&7&l« &c&lSH &8&l» &cCe joueur est blacklisté et ne peut pas
-    utiliser les slots.'
+  playerBlacklisted: '&7&l« &c&lSH &8&l» &cCe joueur est blacklisté et ne peut pas utiliser les slots.'
   blacklistAdded: '&7&l« &a&lSH &8&l» &7Joueur ajouté à la blacklist.'
   blacklistAlreadyAdded: '&7&l« &6&lSH &8&l» &7Ce joueur est déjà dans la blacklist.'
   blacklistRemoved: '&7&l« &a&lSH &8&l» &7Joueur retiré de la blacklist.'
@@ -95,7 +93,7 @@ gui:
       - '&7modérer les contenus.'
       - ''
       - '&8&o(( &e&oCliquez pour gérer &8&o))'
-  
+
   blacklist:
     title: '&8&lMenu &8| Blacklist (%page%/%max_page%)'
     add_button:
@@ -116,7 +114,7 @@ gui:
     - '&8• &7Dernier Slot: &f%last_message%'
     - ''
     - '&8&o(( &c&oClic Gauche pour retirer &8&o))'
-  
+
   online_players:
     title: '&8&lMenu &8| Joueurs en ligne (%page%/%max_page%)'
     skull_lore:
@@ -126,7 +124,7 @@ gui:
     - '&7blacklist des slots.'
     - ''
     - '&8&o(( &a&oClic Gauche pour ajouter &8&o))'
-  
+
   slots_list:
     title: '&8&lMenu &8| Slots Actifs'
     item_free:
@@ -145,7 +143,7 @@ gui:
       - '&8• &7Temps: &e%time%'
       - ''
       - '&8&o(( &e&oCliquez pour gérer &8&o))'
-  
+
   slot_details:
     title: '&8&lGestion &8| Slot #%slot%'
     info_item:

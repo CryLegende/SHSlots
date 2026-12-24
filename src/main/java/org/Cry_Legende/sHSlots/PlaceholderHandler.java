@@ -86,8 +86,8 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     }
 
     public void setSlotData(int slot, String playerName, String message, long remainingTime) {
-        String[] lines = splitMessageIntoLines(message);
-        SlotData data = new SlotData(playerName, lines, message, System.currentTimeMillis(), remainingTime);
+        SlotData data = new SlotData(playerName, splitMessageIntoLines(message, plugin.getLongueurLigne()), message,
+            System.currentTimeMillis(), remainingTime);
         SlotData before = slotDataMap.get(slot);
         if (before != null && before.playerName.equalsIgnoreCase(playerName)) {
             data.visitors.addAll(before.visitors);
@@ -107,7 +107,8 @@ public class PlaceholderHandler extends PlaceholderExpansion {
     public void updateSlotMessage(int slot, String message) {
         SlotData currentData = slotDataMap.get(slot);
         if (currentData != null) {
-            SlotData data = new SlotData(currentData.playerName, splitMessageIntoLines(message), message, currentData.startTime, currentData.duration);
+            SlotData data = new SlotData(currentData.playerName, splitMessageIntoLines(message, plugin.getLongueurLigne()), message,
+                currentData.startTime, currentData.duration);
             data.visitors.addAll(currentData.visitors);
             slotDataMap.put(slot, data);
         }
@@ -129,10 +130,6 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         }
     }
 
-    private String[] splitMessageIntoLines(String message) {
-        return splitMessageIntoLines(message, plugin.getLongueurLigne());
-    }
-
     /** Coupe le message en trois lignes d'au plus {@code max} caractères, la couleur de la ligne précédente reprise en tête. */
     static String[] splitMessageIntoLines(String message, int max) {
         String[] words = message.split(" ");
@@ -148,24 +145,15 @@ public class PlaceholderHandler extends PlaceholderExpansion {
                     word = word.substring(spaceLeft);
                 }
 
-                // CORRECTION : Persistance de la couleur lors de la coupe d'un mot long
+                // La couleur continue sur la ligne suivante quand un mot long est coupé
                 String lastColors = ChatColor.getLastColors(currentLine.toString());
                 assignLine(lines, currentLine);
                 currentLine.append(lastColors); // On applique la couleur au début de la nouvelle ligne
 
                 if (spaceLeft <= 0) {
-                    // Si la ligne était déjà pleine, on coupe brutalement le mot
-                    if (currentLine.length() + max <= currentLine.capacity()) { // Check basique
-                        // Logique originale conservée ici pour la structure,
-                        // mais le mot est réduit par la boucle while
-                        currentLine.append(word.substring(0, max));
-                        word = word.substring(max);
-                    } else {
-                        // Fallback safe si la logique précédente échoue
-                        String chunk = word.substring(0, Math.min(word.length(), max));
-                        currentLine.append(chunk);
-                        word = word.substring(chunk.length());
-                    }
+                    // La ligne était déjà pleine : le mot est coupé à la longueur d'une ligne
+                    currentLine.append(word.substring(0, max));
+                    word = word.substring(max);
                 }
             }
 
@@ -173,7 +161,7 @@ public class PlaceholderHandler extends PlaceholderExpansion {
                 currentLine.append(word);
                 if (word.length() < max) currentLine.append(" ");
             } else {
-                // CORRECTION : Persistance de la couleur pour le saut de ligne standard
+                // La couleur continue sur la ligne suivante
                 String lastColors = ChatColor.getLastColors(currentLine.toString());
 
                 assignLine(lines, currentLine);
@@ -266,10 +254,6 @@ public class PlaceholderHandler extends PlaceholderExpansion {
 
         java.util.Set<String> visiteurs() {
             return visitors;
-        }
-
-        public SlotData(String playerName, String[] messageLines, long startTime, long duration) {
-            this(playerName, messageLines, String.join(" ", messageLines), startTime, duration);
         }
 
         public SlotData(String playerName, String[] messageLines, String rawMessage, long startTime, long duration) {
