@@ -49,14 +49,17 @@ final class Annonces implements CommandExecutor, Listener {
     private static final String ESPACE = "shslots";
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
     private static final Pattern PSEUDO = Pattern.compile("[.A-Za-z0-9_]{1,17}");
+    private static final Pattern COMMANDE = Pattern.compile("\\[(/[^\\[\\]]+)]");
     private static final int LARGEUR = 300;
+    /** Longueur d'une ligne de chat du jeu. Un client modifié envoie bien plus, et couper ce texte en lignes figerait le serveur. */
+    static final int ANNONCE_MAX = 256;
 
     private final SHSlots plugin;
     private final DialogBlindness aveuglement;
 
     Annonces(SHSlots plugin) {
         this.plugin = plugin;
-        this.aveuglement = new DialogBlindness(plugin, plugin.getConfig().getBoolean("aveugler-pendant-dialogues", true));
+        this.aveuglement = new DialogBlindness(plugin, plugin.getConfig().getBoolean("aveugler-pendant-dialogues"));
     }
 
     void arreter() {
@@ -68,14 +71,19 @@ final class Annonces implements CommandExecutor, Listener {
     }
 
     private String texte(String cle) {
-        String valeur = plugin.messages().string("messages." + cle);
-        return valeur == null ? "" : ChatColor.translateAlternateColorCodes('&', valeur);
+        return plugin.texte("messages." + cle);
     }
 
     void dire(Player joueur, String cle) {
-        String valeur = texte(cle);
+        dire(joueur, cle, 0);
+    }
+
+    /** Le message, où une [/commande] se clique. Vide : rien. */
+    private void dire(Player joueur, String cle, int nombre) {
+        String valeur = texte(cle).replace("{count}", String.valueOf(nombre));
         if (!valeur.isEmpty()) {
-            joueur.sendMessage(valeur);
+            joueur.sendMessage(LEGACY.deserialize(valeur).replaceText(b -> b.match(COMMANDE)
+                    .replacement((trouve, morceau) -> morceau.clickEvent(ClickEvent.runCommand(trouve.group(1))))));
         }
     }
 
@@ -103,10 +111,15 @@ final class Annonces implements CommandExecutor, Listener {
             return;
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (joueur.isOnline() && slots().isSlotOccupiedByPlayer(slot, joueur.getName())) {
+            if (present(joueur) && slots().isSlotOccupiedByPlayer(slot, joueur.getName())) {
                 ouvrir(joueur, slot, slots().getSlotDataMap().get(slot).getRawMessage().replace('§', '&'));
             }
         }, 3L);
+    }
+
+    /** Ce joueur est toujours là, sur cette même connexion. */
+    private static boolean present(Player joueur) {
+        return Bukkit.getPlayer(joueur.getUniqueId()) == joueur;
     }
 
     private int slotDe(String pseudo) {
@@ -118,7 +131,7 @@ final class Annonces implements CommandExecutor, Listener {
     private void ouvrir(Player joueur, int slot, String texte) {
         int max = plugin.getLongueurLigne() * 3;
         List<DialogBody> corps = new ArrayList<>();
-        corps.add(bloc(plugin.getColoredStringList("dialogue.lignes")));
+        corps.add(bloc(plugin.textes("dialogue.lignes")));
         String annonce = ChatColor.translateAlternateColorCodes('&', texte).trim();
         List<String> lignesApercu = new ArrayList<>();
         for (String ligne : PlaceholderHandler.splitMessageIntoLines(annonce, plugin.getLongueurLigne())) {
@@ -171,13 +184,21 @@ final class Annonces implements CommandExecutor, Listener {
         if (reponse != null && reponse.getText("message") != null) {
             lu = reponse.getText("message");
         }
-        String message = lu.replace("§", "").replace('\n', ' ').trim();
+        String message = court(lu.replace("§", "").replace('\n', ' ').trim());
         Player joueur = jeu.getPlayer();
         Bukkit.getScheduler().runTask(plugin, () -> repondre(joueur, parties[0], parties[1], message));
     }
 
+    static String court(String texte) {
+        if (texte.length() <= ANNONCE_MAX) {
+            return texte;
+        }
+        // un émoji compte pour deux : il n'est pas coupé en son milieu
+        return texte.substring(0, Character.isHighSurrogate(texte.charAt(ANNONCE_MAX - 1)) ? ANNONCE_MAX - 1 : ANNONCE_MAX);
+    }
+
     private void repondre(Player joueur, String numero, String action, String message) {
-        if (!joueur.isOnline()) {
+        if (!present(joueur)) {
             return;
         }
         int slot = slotDe(joueur.getName());
@@ -199,16 +220,19 @@ final class Annonces implements CommandExecutor, Listener {
         }
     }
 
-    /** Enregistre l'annonce du joueur, sauf s'il est rendu muet. Fil principal. */
-    void enregistrer(Player joueur, String message) {
+    /** Enregistre l'annonce du joueur, sauf s'il est rendu muet ou interdit de slots. Fil principal. */
+    private void enregistrer(Player joueur, String message) {
+        if (plugin.isBlacklisted(joueur.getName())) {
+            dire(joueur, "annonceBlacklisted");
+            return;
+        }
         siPasMuet(joueur, () -> {
             int slot = slotDe(joueur.getName());
             if (slot < 0) {
                 dire(joueur, "noSlot");
                 return;
             }
-            String colore = ChatColor.translateAlternateColorCodes('&', message);
-            plugin.enregistrerMessage(joueur, slot, colore);
+            plugin.enregistrerMessage(joueur, slot, ChatColor.translateAlternateColorCodes('&', court(message)));
         });
     }
 
@@ -224,7 +248,7 @@ final class Annonces implements CommandExecutor, Listener {
         String ip = adresse == null || adresse.getAddress() == null ? null : adresse.getAddress().getHostAddress();
         ClassLoader chargeur = liteBans.getClass().getClassLoader();
         Consumer<Boolean> reponse = muet -> {
-            if (!joueur.isOnline()) {
+            if (!present(joueur)) {
                 return;
             }
             if (muet) {
@@ -269,11 +293,10 @@ final class Annonces implements CommandExecutor, Listener {
     /** Compte la visite (une fois par joueur, ni le propriétaire ni son île) puis emmène sur l'île du sponsor. */
     private void visiter(Player joueur, String sponsor) {
         int slot = slotDe(sponsor);
-        if (slot >= 0 && !sponsor.equalsIgnoreCase(joueur.getName()) && !memeIle(joueur, sponsor)
-                && slots().getSlotDataMap().get(slot).visiter(joueur.getName())) {
-            plugin.slotsModifies();
+        if (slot >= 0 && !sponsor.equalsIgnoreCase(joueur.getName()) && !memeIle(joueur, sponsor)) {
+            slots().getSlotDataMap().get(slot).visiter(joueur.getName());
         }
-        String suite = plugin.getConfig().getString("clics.commande", "is warps %sponsor%").replace("%sponsor%", sponsor);
+        String suite = plugin.getConfig().getString("clics.commande", "").replace("%sponsor%", sponsor);
         if (!suite.isEmpty()) {
             joueur.chat("/" + suite);
         }
@@ -281,7 +304,7 @@ final class Annonces implements CommandExecutor, Listener {
 
     /** Les deux joueurs ont la même valeur du placeholder d'île (le chef de leur île) : la visite ne compte pas. */
     private boolean memeIle(Player joueur, String sponsor) {
-        String placeholder = plugin.getConfig().getString("clics.placeholder-ile", "%superior_island_leader%");
+        String placeholder = plugin.getConfig().getString("clics.placeholder-ile", "");
         OfflinePlayer proprietaire = Bukkit.getOfflinePlayerIfCached(sponsor);
         if (placeholder.isEmpty() || proprietaire == null) {
             return false;
@@ -305,17 +328,10 @@ final class Annonces implements CommandExecutor, Listener {
     private void bilan(Player joueur, int visites) {
         String cle = visites == 0 ? "slotEndedNone" : visites == 1 ? "slotEndedOne" : "slotEnded";
         dire(joueur, cle, visites);
-        String commande = plugin.getConfig().getString("clics.recommencer", "/slots");
+        String commande = plugin.getConfig().getString("clics.recommencer", "");
         String bouton = texte("slotAgain");
         if (!commande.isEmpty() && !bouton.isEmpty()) {
             joueur.sendMessage(LEGACY.deserialize(bouton).clickEvent(ClickEvent.runCommand(commande)));
-        }
-    }
-
-    private void dire(Player joueur, String cle, int nombre) {
-        String valeur = texte(cle).replace("{count}", String.valueOf(nombre));
-        if (!valeur.isEmpty()) {
-            joueur.sendMessage(valeur);
         }
     }
 
@@ -327,7 +343,7 @@ final class Annonces implements CommandExecutor, Listener {
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             int visites = plugin.getPlayerDataManager().bilan(joueur.getName());
-            if (joueur.isOnline() && visites >= 0) {
+            if (present(joueur) && visites >= 0) {
                 plugin.getPlayerDataManager().setBilan(joueur.getName(), -1);
                 bilan(joueur, visites);
             }

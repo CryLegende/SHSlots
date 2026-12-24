@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class WaitingTest {
 
     private static PlaceholderHandler.SlotData slot(String player, long remaining) {
-        return new PlaceholderHandler.SlotData(player, new String[]{"", "", ""}, System.currentTimeMillis(), remaining);
+        return new PlaceholderHandler.SlotData(player, new String[]{"", "", ""}, "", System.currentTimeMillis(), remaining);
     }
 
     @Test
@@ -22,9 +22,9 @@ class WaitingTest {
         // Slot 3 repris par un autre joueur depuis
         slots.getSlotDataMap().put(3, slot("Nouveau", 60_000));
         Map<String, CommandData> waiting = new ConcurrentHashMap<>();
-        waiting.put("Expire", new CommandData(1, "Expire", "5h"));
-        waiting.put("Actif", new CommandData(2, "Actif", "5h"));
-        waiting.put("Ancien", new CommandData(3, "Ancien", "5h"));
+        waiting.put("Expire", new CommandData(1));
+        waiting.put("Actif", new CommandData(2));
+        waiting.put("Ancien", new CommandData(3));
 
         MainCommand.purgeExpired(slots, waiting);
 

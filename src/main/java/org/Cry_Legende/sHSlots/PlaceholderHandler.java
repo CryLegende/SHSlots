@@ -250,9 +250,9 @@ public class PlaceholderHandler extends PlaceholderExpansion {
         /** Pseudos, en minuscules, de ceux qui sont venus par ce slot. */
         private final java.util.Set<String> visitors = ConcurrentHashMap.newKeySet();
 
-        /** Note une visite ; vrai la première fois pour ce joueur. */
-        boolean visiter(String name) {
-            return visitors.add(name.toLowerCase(java.util.Locale.ROOT));
+        /** Note une visite, comptée une fois par joueur. */
+        void visiter(String name) {
+            visitors.add(name.toLowerCase(java.util.Locale.ROOT));
         }
 
         int visites() {

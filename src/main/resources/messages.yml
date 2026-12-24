@@ -32,6 +32,7 @@ messages:
   slotLater: '&7&l« &e&lSH &8&l» &7Votre slot est gardé, écrivez son annonce depuis &e[/slots]&7.'
   noSlot: '&7&l« &c&lSH &8&l» &7Vous n''avez &cpas de slot &7en ce moment.'
   muted: '&7&l« &c&lSH &8&l» &7Vous êtes &crendu muet&7, l''annonce n''est pas enregistrée.'
+  annonceBlacklisted: '&7&l« &c&lSH &8&l» &7Vous ne pouvez plus écrire d''&cannonce de slot&7.'
   # Fin du slot : {count} = les joueurs venus par l'annonce ou par les menus, puis le bouton cliquable
   slotEnded: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, &e{count} personnes &7ont cliqué.'
   slotEndedOne: '&7&l« &e&lSH &8&l» &7Votre slot est terminé, &e1 personne &7a cliqué.'

@@ -16,6 +16,7 @@ public class ChatListener implements Listener {
     private final SHSlots plugin;
     private final Map<String, CommandData> awaitingResponse;
     private final PlaceholderHandler placeholderHandler;
+
     public ChatListener(SHSlots plugin, Map<String, CommandData> awaitingResponse, PlaceholderHandler placeholderHandler) {
         this.plugin = plugin;
         this.awaitingResponse = awaitingResponse;
@@ -39,9 +40,11 @@ public class ChatListener implements Listener {
         // On annule pour ne pas que ça sorte dans le chat
         event.setCancelled(true);
 
-        // Le reste touche aux données partagées : thread principal
+        // En commande, au nom du joueur, comme la fenêtre : l'annonce passe par les mêmes filtres que s'il l'avait tapée
         String message = event.getMessage();
-        Bukkit.getScheduler().runTask(plugin, () -> plugin.annonces().enregistrer(player, message));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (Bukkit.getPlayer(player.getUniqueId()) == player) player.chat("/slotmessage " + message.replace('§', '&'));
+        });
     }
 
     private static final Pattern DURATION = Pattern.compile("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?|(\\d+)");

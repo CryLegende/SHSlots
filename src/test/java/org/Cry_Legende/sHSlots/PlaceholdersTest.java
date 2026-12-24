@@ -99,8 +99,8 @@ class PlaceholdersTest {
         PlaceholderHandler handler = new PlaceholderHandler(null);
         handler.getSlotDataMap().put(1, slot("Cry", 60_000));
         PlaceholderHandler.SlotData data = handler.getSlotDataMap().get(1);
-        assertEquals(true, data.visiter("Alice"));
-        assertEquals(false, data.visiter("alice"));
+        data.visiter("Alice");
+        data.visiter("alice");
         data.visiter("Bob");
         assertEquals(2, handler.getSlotDataMap().get(1).visites());
     }
